@@ -33,6 +33,10 @@ Nothing is uploaded and nothing is installed. It works offline, and your images 
 
 Image Wall needs WebGL 2, which is available in current versions of all major browsers.
 
+## License
+
+[MIT](LICENSE). Free to use, change, and share for personal and commercial work, as long as the copyright notice stays with copies of the code.
+
 ## Credits
 
 Created by Nicholas Rougeux, [www.c82.net](https://www.c82.net)
