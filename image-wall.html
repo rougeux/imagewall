@@ -445,6 +445,7 @@ body.panel-hidden #panel { display: none; }
 .seg button.on { background: var(--raised); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); color: var(--text); }
 .seg svg { block-size: 16px; fill: none; inline-size: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
 .seg-label { color: var(--text-2); font-size: 11px; margin-block: 2px -2px; }
+.seg-label.spaced { margin-block: 12px 4px; }
 .swatch.none { background: linear-gradient(to top right, #fff calc(50% - 1px), #e0443e calc(50% - 1px), #e0443e calc(50% + 1px), #fff calc(50% + 1px)) !important; }
 
 .toggle {
@@ -1118,6 +1119,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="colorrow wide"><button class="swatch" data-color="borderColor" title="Border color"></button><span>Border color</span></div>
             <div class="colorrow wide" title="Fill shows behind transparent parts of images"><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button><span id="fillLabel">Fill</span><button class="toggle" id="fillToggle"></button></div>
         </div>
+        <div class="seg-label spaced" title="How images mix with the background and with each other. Multiply and Screen have no effect when the background is transparent.">Blend</div>
+        <div class="seg" data-key="imageBlend"></div>
     </div>
     <div class="section">
         <h2>Shadow <button class="swatch" data-color="shadowColor" title="Shadow color"></button></h2>
@@ -1309,6 +1312,7 @@ const DEFAULTS = {
     shadowX: 0,
     shadowY: 16,
     background: "#2b2b2b",
+    imageBlend: "normal",
     bgType: "solid",
     bgStops: [{ p: 0, c: "#4a5578", a: 1 }, { p: 1, c: "#1c1f29", a: 1 }],
     bgAngle: 180,
@@ -1397,6 +1401,11 @@ const SEGMENTS = {
     ] },
     noiseBlend: { items: BLENDS.map((v) => ({ v, label: v === "soft-light" ? "Soft" : BLEND_NAMES[v], title: BLEND_NAMES[v] })) },
     frame: { items: FRAMES.map((v) => ({ v, icon: v === "view" ? ICONS.view : ratioIcon(FRAME_RATIOS[v]), title: v === "view" ? "Whole view" : v })) },
+    imageBlend: { items: [
+        { v: "normal", label: "Normal", title: "Images cover what is behind them" },
+        { v: "multiply", label: "Multiply", title: "Darkens what is behind. White parts of images disappear, which suits images on white backgrounds." },
+        { v: "screen", label: "Screen", title: "Lightens what is behind. Black parts of images disappear, which suits images on black backgrounds." }
+    ] },
     bgType: { items: [
         { v: "solid", label: "Solid", title: "One color" },
         { v: "linear", label: "Linear", title: "Linear gradient" },
@@ -1769,6 +1778,53 @@ void main() {
     o = c;
 }`;
 
+const GRAD_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_grad;
+uniform int u_gradType;
+uniform float u_gradOpaque;
+uniform float u_gradAngle;
+uniform vec2 u_gradCenter;
+uniform vec4 u_gradRect;
+out vec4 o;
+
+uint hash(uvec2 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> 16u;
+    v.x += v.y * 1664525u;
+    v.y += v.x * 1664525u;
+    v ^= v >> 16u;
+    return v.x ^ v.y;
+}
+
+float gradT() {
+    vec2 q = gl_FragCoord.xy - u_gradRect.xy;
+    q.y = u_gradRect.w - q.y;
+    vec2 sz = u_gradRect.zw;
+    if (u_gradType == 1) {
+        vec2 dir = vec2(sin(u_gradAngle), -cos(u_gradAngle));
+        float len = abs(sz.x * dir.x) + abs(sz.y * dir.y);
+        return dot(q - sz * 0.5, dir) / max(len, 1.0) + 0.5;
+    }
+    vec2 cp = u_gradCenter * sz;
+    if (u_gradType == 2) {
+        vec2 far = max(u_gradCenter, 1.0 - u_gradCenter);
+        return length((q - cp) / sz / max(far, vec2(0.001))) / 1.41421356;
+    }
+    vec2 d = q - cp;
+    float th = atan(d.x, -d.y);
+    return fract((th - u_gradAngle) / 6.28318531 + 1.0);
+}
+
+void main() {
+    vec4 c = textureLod(u_grad, vec2(clamp(gradT(), 0.0, 1.0), 0.5), 0.0);
+    c.rgb += (float(hash(uvec2(gl_FragCoord.xy) + uvec2(911u, 37u))) / 4294967295.0 - 0.5) / 255.0;
+    if (u_gradOpaque > 0.5) c.a = 1.0;
+    o = vec4(c.rgb * c.a, c.a);
+}`;
+
 const FINAL_FS = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -1949,7 +2005,7 @@ function program(vs, fs) {
     return { p, u };
 }
 
-let progCard, progShadow, progShadowTex, progCopy, progBlur, progFinal;
+let progCard, progShadow, progShadowTex, progCopy, progBlur, progFinal, progGrad;
 let quadBuf, quadVao, instBuf, shadowVao;
 let instData = new Float32Array(7 * 64);
 
@@ -1962,6 +2018,7 @@ function initGL() {
     progCopy = program(QUAD_VS, COPY_FS);
     progBlur = program(QUAD_VS, BLUR_FS);
     progFinal = program(QUAD_VS, FINAL_FS);
+    progGrad = program(QUAD_VS, GRAD_FS);
     gradTex = null;
     gradKey = "";
 
@@ -3071,8 +3128,31 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     if (clearAlpha) gl.clearColor(bg[0], bg[1], bg[2], 1);
     else gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindVertexArray(quadVao);
+    if (grad) {
+        gl.disable(gl.BLEND);
+        gl.useProgram(progGrad.p);
+        const g = progGrad.u;
+        gl.activeTexture(gl.TEXTURE8);
+        gl.bindTexture(gl.TEXTURE_2D, gradTexture());
+        gl.uniform1i(g.u_grad, 8);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(g.u_gradType, GRAD_TYPES.indexOf(S.bgType));
+        gl.uniform1f(g.u_gradOpaque, alphaOut ? 0 : 1);
+        gl.uniform1f(g.u_gradAngle, S.bgAngle * Math.PI / 180);
+        gl.uniform2f(g.u_gradCenter, S.bgCX, S.bgCY);
+        const gr = opts.gradRect || [0, 0, W, H];
+        gl.uniform4f(g.u_gradRect, gr[0], gr[1], gr[2], gr[3]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const imageBlend = opts.transparent ? "normal" : S.imageBlend;
+    const cardBlend = (on) => {
+        if (on && imageBlend === "multiply") gl.blendFuncSeparate(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        else if (on && imageBlend === "screen") gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    };
 
     const list = stackOrder().filter((i) => i.img.ready && i.img.tex && i.alpha > 0.001 && !dragSet.has(i));
     order.forEach((i) => {
@@ -3156,9 +3236,11 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     if (overlap) {
         list.forEach((inst) => {
             if (texShadows) {
+                cardBlend(false);
                 gl.useProgram(progShadowTex.p);
                 drawShadow(inst);
             }
+            cardBlend(true);
             gl.useProgram(progCard.p);
             drawCard(inst);
         });
@@ -3194,9 +3276,11 @@ function renderScene(set, W, H, outFbo, mats, opts) {
             gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, list.length);
             gl.bindVertexArray(quadVao);
         }
+        cardBlend(true);
         gl.useProgram(progCard.p);
         list.forEach(drawCard);
     }
+    cardBlend(false);
     gl.disable(gl.BLEND);
 
     const modeIndex = BLUR_MODES.indexOf(S.blurMode);
@@ -3268,7 +3352,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     gl.bindTexture(gl.TEXTURE_2D, gradTexture());
     gl.uniform1i(f.u_grad, 8);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(f.u_gradType, grad ? GRAD_TYPES.indexOf(S.bgType) : 0);
+    gl.uniform1i(f.u_gradType, 0);
     gl.uniform1f(f.u_gradOpaque, alphaOut ? 0 : 1);
     gl.uniform1f(f.u_gradAngle, S.bgAngle * Math.PI / 180);
     gl.uniform2f(f.u_gradCenter, S.bgCX, S.bgCY);
@@ -6923,6 +7007,7 @@ function applySettings(data, fromFile) {
     });
     if (!LAYOUTS.includes(next.layout)) next.layout = "columns";
     if (!GRAD_TYPES.includes(next.bgType)) next.bgType = "solid";
+    if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
     next.bgStops = normStops(next.bgStops) || DEFAULTS.bgStops;
     gradSel = 0;
     if (!FORMAT_INFO[next.exportFormat]) next.exportFormat = "png";

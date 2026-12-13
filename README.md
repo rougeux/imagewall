@@ -24,6 +24,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
 - Rounded corners, borders, fills, and shadows
+- Multiply and Screen blend modes for images on white or black backgrounds
 - Solid and gradient backgrounds
 - Movable light, focus blur, and grain
 - Presets and randomized settings
