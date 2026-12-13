@@ -10,7 +10,7 @@ Image Wall is a single HTML file. Open it in a browser, drop in a folder of scre
 2. Open it in a current version of Chrome, Edge, Firefox, or Safari.
 3. Drop a folder or images into the window, or try one of the sample sets.
 
-Nothing is uploaded and nothing is installed. It works offline, and your images never leave your computer.
+Nothing is uploaded and nothing is installed. It works offline, and your images never leave your computer. Nothing is tracked: there are no analytics, cookies, or accounts.
 
 ## Features
 
@@ -26,6 +26,7 @@ Nothing is uploaded and nothing is installed. It works offline, and your images 
 - Save and load settings files
 - Full undo and redo, and your last session is kept in the browser
 - Light, dark, and high-contrast themes that follow your system settings
+- Works with mouse, keyboard, and touch: pinch to zoom, twist to spin, and drag two fingers to tilt; on phones and tablets, saving opens the share sheet so you can save to Photos
 - Six built-in sample sets of 100 images each, all drawn in code
 
 ## Browser support

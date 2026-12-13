@@ -128,6 +128,8 @@
 html, body { block-size: 100%; margin: 0; }
 
 body {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
     background: #1b1b1b;
     color: var(--text);
     display: flex;
@@ -240,9 +242,13 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
     border-radius: 12px;
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--ring-line);
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
+    inline-size: max-content;
     inset-block-end: 16px;
     inset-inline-start: 50%;
+    justify-content: center;
+    max-inline-size: calc(100% - 16px);
     padding: 4px;
     position: absolute;
     transform: translateX(-50%);
@@ -274,15 +280,16 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
     border-radius: 10px;
     box-shadow: 0 10px 32px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--ring-line);
     display: none;
-    inset-block-end: calc(100% + 10px);
-    inset-inline-start: -4px;
     min-inline-size: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 4px;
-    position: absolute;
+    position: fixed;
+    z-index: 60;
 }
 
 .menu.show { display: block; }
-#themeMenu { inset-block-end: auto; inset-block-start: calc(100% + 6px); inset-inline-end: 0; inset-inline-start: auto; min-inline-size: 250px; padding: 4px 6px 8px; z-index: 30; }
+#themeMenu { min-inline-size: 250px; padding: 4px 6px 8px; }
 .menu .seg { margin-block-end: 4px; }
 .menu .seg button { block-size: 26px; inline-size: auto; justify-content: center; padding-inline: 4px; }
 .menu .seg button:hover { background: var(--control-hover); }
@@ -320,8 +327,8 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
 .menu button.desc span { line-height: 1.3; }
 .menu .mlabel { color: var(--text-2); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; padding: 8px 10px 4px; text-transform: uppercase; }
 .menu hr { border: 0; border-block-start: 1px solid var(--line-2); margin: 4px 6px; }
-#presetMenu { max-block-size: calc(100vh - 110px); min-inline-size: 300px; overflow-y: auto; }
-#sortMenu { max-block-size: calc(100vh - 110px); min-inline-size: 330px; overflow-y: auto; }
+#presetMenu { min-inline-size: 300px; }
+#sortMenu { min-inline-size: 330px; }
 
 .menu button.sorti {
     block-size: auto;
@@ -743,7 +750,7 @@ body:not(.light-enabled) .light-on { display: none; }
     max-inline-size: calc(100% - 32px);
     padding: 7px 14px;
     pointer-events: none;
-    position: absolute;
+    position: fixed;
     text-align: center;
     transform: translateX(-50%);
     transition: opacity 0.2s;
@@ -751,6 +758,8 @@ body:not(.light-enabled) .light-on { display: none; }
 }
 
 #toast.show { opacity: 1; }
+#toast.action.show { pointer-events: auto; }
+#toast button { background: #ffffff; block-size: 32px; border: 0; border-radius: 999px; color: #111111; cursor: pointer; font-weight: 600; margin-inline-start: 10px; padding-inline: 14px; }
 
 #progress {
     background: var(--toolbar);
@@ -782,17 +791,20 @@ body:not(.light-enabled) .light-on { display: none; }
     border-radius: 12px;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
     display: none;
-    inline-size: 340px;
-    inset-block-start: 12px;
+    inline-size: min(380px, calc(100vw - 24px));
+    inset-block-start: 56px;
     inset-inline-start: 50%;
+    max-block-size: calc(100dvh - 72px);
+    overflow-y: auto;
     padding: 14px 16px;
-    position: absolute;
+    position: fixed;
     transform: translateX(-50%);
-    z-index: 6;
+    z-index: 40;
 }
 
 #help.show { display: block; }
 #help h2 { font-size: 13px; margin: 0 0 8px; }
+#help h2.h-touch { margin-block-start: 16px; }
 #help dl { display: grid; gap: 5px 12px; grid-template-columns: auto 1fr; margin: 0; }
 #help dt { color: var(--text-2); font-weight: 600; white-space: nowrap; }
 #help dd { margin: 0; }
@@ -807,38 +819,102 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     #titlebar .tag, #titlebar .lbl { display: none; }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 820px) and (orientation: portrait) {
+    #main { flex-direction: column; }
+
     #panel {
+        block-size: var(--sheet-h, 42dvh);
+        border-block-start: 1px solid var(--line);
         border-inline-start: 0;
-        box-shadow: -12px 0 40px rgba(0, 0, 0, 0.3);
-        inline-size: min(320px, 100vw);
-        inset-block: 44px 0;
-        inset-inline-end: 0;
-        position: fixed;
-        z-index: 20;
+        inline-size: auto;
     }
 
-    #help { inline-size: min(340px, calc(100% - 24px)); }
+    #panel #sheetGrip { display: flex; }
+}
+
+@media (max-height: 500px) {
+    #toolbar { inset-block-end: 8px; }
+    #toolbar .sep { display: none; }
+    #toolbar .tb { padding-inline: 4px; }
+    #titlebar { block-size: 44px; }
 }
 
 @media (max-width: 600px) {
+    #stage { display: flex; flex-direction: column; }
+    #gl { block-size: auto; flex: 1; min-block-size: 0; }
+
     #toolbar {
-        inline-size: fit-content;
-        inset-block-end: 10px;
-        inset-inline: 8px;
-        margin-inline: auto;
-        max-inline-size: calc(100% - 16px);
-        overflow-x: auto;
-        scrollbar-width: none;
+        border-radius: 0;
+        box-shadow: 0 -1px 0 var(--line);
+        flex: none;
+        inline-size: auto;
+        inset: auto;
+        max-inline-size: none;
+        padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+        position: relative;
         transform: none;
     }
 
-    #toolbar .sep { margin-inline: 2px; }
-    .menu, #sortMenu { inset-block-end: 64px; inset-inline: 8px; min-inline-size: 0; position: fixed; }
+    #toolbar .sep { display: none; }
+    #toolbar { gap: 0; }
+    #toolbar .tb { padding-inline: 4px; }
+    #toolbar .lbl { display: none; }
     #empty .drop { margin: 12px; padding: 28px 20px; }
     #titlebar { gap: 6px; padding-inline: 10px 4px; }
     #titlebar h1 { font-size: 13px; }
 }
+
+@media (any-pointer: coarse) {
+    body { font-size: 14px; }
+    #titlebar { block-size: 52px; }
+    .tb { block-size: 44px; justify-content: center; min-inline-size: 44px; }
+    .tb svg { block-size: 20px; inline-size: 20px; }
+    .f { block-size: 42px; }
+    .f input, .f > span { font-size: 14px; }
+    .seg button { block-size: 38px; font-size: 13px; }
+    .seg svg { block-size: 20px; inline-size: 20px; }
+    .swatch { block-size: 28px; inline-size: 28px; }
+    .mini, .toggle { block-size: 36px; font-size: 13px; padding-inline: 12px; }
+    .btn { block-size: 44px; font-size: 14px; }
+    .section { padding: 14px 16px 16px; }
+    .section h2 { font-size: 13px; margin-block-end: 10px; }
+    .grid { gap: 8px; }
+    .note, .seg-label, .colorrow span, .panel-foot { font-size: 13px; }
+    .menu { min-inline-size: 260px; }
+    .menu button { block-size: 46px; font-size: 15px; }
+    .menu button span, .menu .mnote, .mt small { font-size: 13px; }
+    .menu button.desc, .menu button.sorti { min-block-size: 52px; }
+    .menu .seg button { block-size: 40px; }
+    .gb-track { block-size: 34px; }
+    .gb-stops { inset-block-start: 41px; }
+    .gb-stop { block-size: 30px; inline-size: 26px; padding: 4px; }
+    #gradBar { padding-block-end: 42px; }
+    #stopSwatch { block-size: 32px; inline-size: 32px; }
+    .gb-tools .tb { block-size: 40px; inline-size: 40px; }
+    #picker .sv { block-size: 200px; }
+    #picker .hue { block-size: 24px; }
+    #picker .knob { block-size: 24px; inline-size: 24px; }
+    #picker .presets button { min-block-size: 26px; }
+    #help dl { gap: 8px 14px; }
+    .ebtn { block-size: 48px; font-size: 15px; }
+    .linkbtn { padding-block: 6px; }
+}
+
+#sheetGrip {
+    align-items: center;
+    background: var(--surface);
+    block-size: 26px;
+    cursor: ns-resize;
+    display: none;
+    flex: none;
+    inset-block-start: 0;
+    justify-content: center;
+    position: sticky;
+    touch-action: none;
+    z-index: 3;
+}
+
+#sheetGrip span { background: var(--text-dis); block-size: 5px; border-radius: 3px; inline-size: 44px; }
 </style>
 </head>
 <body>
@@ -858,7 +934,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         </div>
     </div>
     <button class="tb" id="aboutBtn" title="About this tool"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.3v4M8 4.8v.1" /></svg><span class="lbl">About</span></button>
-    <button class="tb" id="helpBtn" title="Keyboard shortcuts and controls (?)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5" /><path d="M4 6.5h.1M6.5 6.5h.1M9 6.5h.1M11.5 6.5h.1M5 9.5h6" /></svg><span class="lbl">Shortcuts</span></button>
+    <button class="tb" id="helpBtn" title="Controls for mouse, keyboard, and touch (?)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5" /><path d="M4 6.5h.1M6.5 6.5h.1M9 6.5h.1M11.5 6.5h.1M5 9.5h6" /></svg><span class="lbl">Controls</span></button>
     <button class="tb" id="panelBtn" title="Show or hide the settings panel (\)">
         <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2" /><path d="M10 2.5v11" /></svg>
     </button>
@@ -879,12 +955,12 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 <button data-add="files">Images&hellip;</button>
                 <hr />
                 <div class="mlabel">Sample sets</div>
-                <button data-add="sample:interface">Interface screens<span>100</span></button>
-                <button data-add="sample:editorial">Editorial pages<span>100</span></button>
-                <button data-add="sample:generative">Generative art<span>100</span></button>
-                <button data-add="sample:cards">Trading cards<span>100</span></button>
-                <button data-add="sample:landscapes">Landscapes<span>100</span></button>
-                <button data-add="sample:stamps">Postage stamps<span>100</span></button>
+                <button data-add="sample:interface">Interface screens</button>
+                <button data-add="sample:editorial">Editorial pages</button>
+                <button data-add="sample:generative">Generative art</button>
+                <button data-add="sample:cards">Trading cards</button>
+                <button data-add="sample:landscapes">Landscapes</button>
+                <button data-add="sample:stamps">Postage stamps</button>
             </div>
         </div>
         <span class="sep"></span>
@@ -977,6 +1053,17 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt><kbd>P</kbd></dt><dd>Presets</dd>
             <dt><kbd>\</kbd></dt><dd>Hide or show the panel</dd>
         </dl>
+        <h2 class="h-touch">Touch</h2>
+        <dl>
+            <dt>One finger</dt><dd>Pan with the Pan tool, or use the selected tool</dd>
+            <dt>Pinch</dt><dd>Zoom</dd>
+            <dt>Twist</dt><dd>Spin the wall with two fingers</dd>
+            <dt>Two-finger drag</dt><dd>Fingers side by side, moved up or down together, tilt the wall. Any other two-finger move pans.</dd>
+            <dt>Arrange tool</dt><dd>Tap images to select or deselect, drag an image to move it, drag empty space to box-select, tap empty space to clear.</dd>
+            <dt>Fields</dt><dd>Drag sideways to change, or tap to type</dd>
+            <dt>Roll</dt><dd>Use the Roll field in the View section</dd>
+            <dt>Panel</dt><dd>On phones, drag the handle at the top of the panel to resize it</dd>
+        </dl>
     </div>
     <div id="empty">
         <div class="drop">
@@ -995,6 +1082,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
 </div>
 
 <aside id="panel">
+    <div id="sheetGrip" title="Drag to resize the panel"><span></span></div>
     <div class="section">
         <h2>Layout</h2>
         <div class="grid">
@@ -1121,6 +1209,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <p class="sub">Turn a folder of images into polished perspective mockups for portfolios, case studies, blog posts, and social media.</p>
         <p>Drop in screenshots, photos, or scans, arrange them into a wall, pile, spiral, or arc, tilt the view in 3D, and export a high-resolution image. It replaces the slow work of building these graphics by hand in a design tool.</p>
         <p><strong>You own everything you make with Image Wall, and your images never leave your computer.</strong> It&rsquo;s free to use for personal and commercial work.</p>
+        <p><strong>Nothing is tracked.</strong> There are no analytics, cookies, or accounts, and the page makes no network requests while you work. Your last session and settings are saved only in your own browser.</p>
         <h3>How it works</h3>
         <ul>
             <li>Everything runs in your browser from this single HTML file. Nothing is uploaded, and it works offline.</li>
@@ -1135,7 +1224,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <li>Right-drag to tilt and spin, scroll to zoom, and use the Arrange tool to move or remove images.</li>
             <li>Add a light, focus blur, or grain, then choose a frame and download.</li>
         </ul>
-        <p>Questions, ideas, or bugs? <a href="https://www.c82.net" target="_blank" rel="noopener">Get in touch</a>.</p>
+        <p>The source code is on <a href="https://github.com/rougeux/imagewall" target="_blank" rel="noopener">GitHub</a>. Questions, ideas, or bugs? <a href="https://github.com/rougeux/imagewall/issues" target="_blank" rel="noopener">Open an issue</a> or <a href="https://www.c82.net" target="_blank" rel="noopener">get in touch</a>.</p>
         <div class="foot">Image Wall <span id="aboutVersion"></span> &middot; Created by Nicholas Rougeux &middot; <a href="https://www.c82.net" target="_blank" rel="noopener">c82.net</a></div>
     </div>
 </div>
@@ -3325,6 +3414,28 @@ function downloadBlob(blob, name) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+const useShare = (() => {
+    try {
+        const ok = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.png", { type: "image/png" })] }));
+        return ok && window.matchMedia("(pointer: coarse)").matches;
+    } catch (e) {
+        return false;
+    }
+})();
+
+function shareBlob(blob, name, msg) {
+    const file = new File([blob], name, { type: blob.type || "image/png" });
+    navigator.share({ files: [file] }).then(() => toast(msg), (err) => {
+        if (err && err.name === "AbortError") return;
+        if (err && err.name === "NotAllowedError") {
+            toastAction("Your image is ready.", "Save or share", () => shareBlob(blob, name, msg));
+            return;
+        }
+        downloadBlob(blob, name);
+        toast(msg);
+    });
+}
+
 function exportPng() {
     toast("Rendering\u2026");
     setTimeout(() => {
@@ -3342,8 +3453,13 @@ function exportPng() {
                 ext = blob.type === "image/jpeg" ? "jpg" : "png";
                 note = " (this browser can't make " + info.label + " files)";
             }
-            downloadBlob(blob, "image-wall-" + stamp() + "." + ext);
-            toast("Saved " + c.width + " \u00d7 " + c.height + " " + ext.toUpperCase() + note);
+            const name = "image-wall-" + stamp() + "." + ext;
+            const msg = "Saved " + c.width + " \u00d7 " + c.height + " " + ext.toUpperCase() + note;
+            if (useShare) shareBlob(blob, name, msg);
+            else {
+                downloadBlob(blob, name);
+                toast(msg);
+            }
         }, info.mime, 0.92);
     }, 30);
 }
@@ -4115,7 +4231,7 @@ function sampleAspect(set, i) {
     if (set === "cards") return 630 / 880;
     if (set === "landscapes") return landSize(i)[0] / landSize(i)[1];
     if (set === "stamps") return stampSize(i)[0] / stampSize(i)[1];
-    return [1, 4 / 5, 3 / 2, 2 / 3][i % 4];
+    return [1, 4 / 5, 3 / 2, 2 / 3][hpick("gsz", i, 4)];
 }
 
 function drawSampleSet(set, i) {
@@ -4151,11 +4267,18 @@ function drawInterface(i) {
     const fmt = interfaceFormat(i);
     const kinds = ["dashboard", "article", "gallery", "settings", "chat", "calendar", "analytics", "profile"];
     const kind = kinds[hpick("uik", i, kinds.length)];
-    const dark = hpick("uid", i, 5) === 0;
-    const accent = shiftHue(SP.accents[hpick("uia", i, SP.accents.length)], hjitter("uih", i, 18));
-    const T = dark
-        ? { bg: "#1b1d20", surface: "#25282c", line: "#33373c", text: "#ecebe8", sub: "#8f9296", soft: "#2e3237" }
-        : { bg: "#f5f4f1", surface: "#ffffff", line: "#e7e4de", text: "#2a2927", sub: "#8b867d", soft: "#f0eee9" };
+    const P = palGen("ui", i);
+    const accent = P.cols.slice().sort((a, b) => hexToHsv(b).s * hexToHsv(b).v - hexToHsv(a).s * hexToHsv(a).v)[0];
+    const theme = hpick("uit", i, 6);
+    const dark = theme === 2 || theme === 3;
+    const tint = (base, amt) => mixHex(base, accent, amt);
+    let T;
+    if (theme === 2) T = { bg: "#1b1d20", surface: "#25282c", line: "#33373c", text: "#ecebe8", sub: "#8f9296", soft: "#2e3237" };
+    else if (theme === 3) T = { bg: tint("#0e0f13", 0.16), surface: tint("#1a1c22", 0.16), line: tint("#2c2f37", 0.2), text: "#f1f0ee", sub: tint("#8f9296", 0.3), soft: tint("#23262d", 0.18) };
+    else if (theme === 1) T = { bg: tint("#f7f6f3", 0.08), surface: "#ffffff", line: tint("#e7e4de", 0.12), text: "#22211f", sub: tint("#86827a", 0.2), soft: tint("#f1efea", 0.12) };
+    else if (theme === 4) T = { bg: P.bg, surface: P.dark ? mixHex(P.bg, "#ffffff", 0.08) : mixHex(P.bg, "#ffffff", 0.6), line: mixHex(P.bg, P.ink, 0.15), text: P.ink, sub: mixHex(P.ink, P.bg, 0.45), soft: mixHex(P.bg, P.ink, 0.07) };
+    else T = { bg: "#f5f4f1", surface: "#ffffff", line: "#e7e4de", text: "#2a2927", sub: "#8b867d", soft: "#f0eee9" };
+    T.cols = P.cols;
     const size = [[1280, 800], [450, 974], [1024, 768]][fmt];
     const c = sampleCanvas(size[0], size[1]);
     const x = c.getContext("2d");
@@ -4163,7 +4286,8 @@ function drawInterface(i) {
     const H = c.height;
     x.fillStyle = T.bg;
     x.fillRect(0, 0, W, H);
-    const font = (wt, px) => wt + " " + px + "px ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+    const family = ["ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif", "Georgia, 'Times New Roman', serif", "ui-monospace, Menlo, Consolas, monospace", "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif"][hpick("uif2", i, 4)];
+    const font = (wt, px) => wt + " " + px + "px " + family;
     let area;
     if (fmt === 1) {
         x.fillStyle = T.text;
@@ -4337,7 +4461,7 @@ function drawUiContent(x, kind, A, T, accent, rnd, font, dark) {
             } else {
                 for (let k = 0; k < 6; k++) {
                     const y = cy + 30 + k * ((ch - 50) / 6);
-                    fillRR(x, lx + 20, y, 30, 30, 15, mixColor(SP.accents[(k + 2) % 8], T.surface, 0.3));
+                    fillRR(x, lx + 20, y, 30, 30, 15, mixColor(T.cols[((k + 2)) % T.cols.length], T.surface, 0.3));
                     fillRR(x, lx + 62, y + 6, lw * 0.4, 9, 4, T.text);
                     fillRR(x, lx + 62, y + 20, lw * 0.25, 7, 3, T.line);
                 }
@@ -4371,7 +4495,7 @@ function drawUiContent(x, kind, A, T, accent, rnd, font, dark) {
             const n = narrow ? 2 : 4;
             const tw = (A.W - gap * (n - 1)) / n;
             for (let row = 0; y + tw * 0.9 <= A.Y + A.H + tw * 0.3; row++) {
-                for (let k = 0; k < n; k++) photoTile(x, A.X + k * (tw + gap), y, tw, tw * 0.9, 12, rnd, SP.accents[(row * n + k) % 8]);
+                for (let k = 0; k < n; k++) photoTile(x, A.X + k * (tw + gap), y, tw, tw * 0.9, 12, rnd, T.cols[((row * n + k)) % T.cols.length]);
                 y += tw * 0.9 + gap;
             }
         } else {
@@ -4397,7 +4521,7 @@ function drawUiContent(x, kind, A, T, accent, rnd, font, dark) {
         while (Math.min(...heights) < A.Y + A.H) {
             const col = heights.indexOf(Math.min(...heights));
             const th = tw * (0.75 + rnd() * 0.7);
-            photoTile(x, A.X + col * (tw + gap), heights[col], tw, th, 12, rnd, SP.accents[k % 8]);
+            photoTile(x, A.X + col * (tw + gap), heights[col], tw, th, 12, rnd, T.cols[(k) % T.cols.length]);
             heights[col] += th + gap;
             k++;
         }
@@ -4413,7 +4537,7 @@ function drawUiContent(x, kind, A, T, accent, rnd, font, dark) {
                     x.fillStyle = T.line;
                     x.fillRect(A.X + 20, ry, (narrow ? A.W : A.W * 0.7) - 40, 1);
                 }
-                fillRR(x, A.X + 20, ry + 18, 22, 22, 6, mixColor(SP.accents[(k + y) % 8], T.surface, 0.25));
+                fillRR(x, A.X + 20, ry + 18, 22, 22, 6, mixColor(T.cols[((k + y)) % T.cols.length], T.surface, 0.25));
                 fillRR(x, A.X + 56, ry + 24, 110 + rnd() * 120, 10, 5, T.text);
                 const on = rnd() > 0.45;
                 const tx = A.X + (narrow ? A.W : A.W * 0.7) - 70;
@@ -4462,7 +4586,7 @@ function drawUiContent(x, kind, A, T, accent, rnd, font, dark) {
                     x.fillStyle = day === 14 ? accent : T.text;
                     x.font = font(day === 14 ? 700 : 500, narrow ? 12 : 14);
                     x.fillText(String(day), X + 8, Y + 20);
-                    if (!narrow && rnd() > 0.7) fillRR(x, X + 6, Y + ch - 26, cw - 12, 18, 5, mixColor(SP.accents[(day * 3) % 8], T.surface, 0.6));
+                    if (!narrow && rnd() > 0.7) fillRR(x, X + 6, Y + ch - 26, cw - 12, 18, 5, mixColor(T.cols[((day * 3)) % T.cols.length], T.surface, 0.6));
                     else if (narrow && rnd() > 0.7) fillRR(x, X + cw / 2 - 3, Y + ch - 12, 6, 6, 3, accent);
                 }
             }
@@ -4484,11 +4608,37 @@ function drawEditorial(i) {
     const x = c.getContext("2d");
     const W = c.width;
     const H = c.height;
-    const paper = [SP.cream, "#f1ebe0", "#ece4d6", "#f4efe6", "#efe9df", "#e9e3d5"][hpick("edp", i, 6)];
-    const accent = shiftHue(SP.accents[hpick("eda", i, 8)], hjitter("edh", i, 20));
+    const style = ["antique", "antique", "modern", "dark", "tinted"][hpick("eds", i, 5)];
+    const P = palGen("ed", i);
+    let paper;
+    let ink;
+    let accent;
+    let leaf;
+    if (style === "modern") {
+        paper = ["#ffffff", "#f6f6f4", "#f2f2f2"][hpick("edp", i, 3)];
+        ink = "#151515";
+        accent = P.cols[0];
+        leaf = P.cols[1];
+    } else if (style === "dark") {
+        paper = ["#1b2433", "#1f2a24", "#161616", "#2a1d2b", "#2b2118"][hpick("edp", i, 5)];
+        ink = "#ece4d3";
+        accent = mixHex(P.cols[0], "#ffffff", 0.2);
+        leaf = mixHex(P.cols[1], "#ffffff", 0.1);
+    } else if (style === "tinted") {
+        paper = mixHex(P.cols[2], "#ffffff", 0.82);
+        ink = mixHex(P.cols[2], "#000000", 0.78);
+        accent = P.cols[0];
+        leaf = P.cols[1];
+    } else {
+        paper = [SP.cream, "#f1ebe0", "#ece4d6", "#f4efe6", "#efe9df", "#e9e3d5"][hpick("edp", i, 6)];
+        ink = SP.brown;
+        accent = shiftHue(SP.accents[hpick("eda", i, 8)], hjitter("edh", i, 20));
+        leaf = SP.accents[1];
+    }
     x.fillStyle = paper;
     x.fillRect(0, 0, W, H);
-    const serif = (wt, px, it) => (it ? "italic " : "") + wt + " " + px + "px Georgia, 'Times New Roman', serif";
+    const fam = style === "modern" ? "'Helvetica Neue', Helvetica, Arial, sans-serif" : "Georgia, 'Times New Roman', serif";
+    const serif = (wt, px, it) => (it ? "italic " : "") + wt + " " + px + "px " + fam;
     const pages = spread ? [[0, W / 2], [W / 2, W / 2]] : [[0, W]];
     pages.forEach(([px0, pw], pi) => {
         const m = pw * 0.12;
@@ -4496,12 +4646,12 @@ function drawEditorial(i) {
         const CW = pw - m * 2;
         const pkind = spread ? (pi === 0 ? "text" : "plate") : kind;
         if (pkind === "title") {
-            x.strokeStyle = SP.brown;
+            x.strokeStyle = ink;
             x.lineWidth = 2;
             x.strokeRect(X - 14, m - 14, CW + 28, H - m * 2 + 28);
             x.lineWidth = 1;
             x.strokeRect(X - 8, m - 8, CW + 16, H - m * 2 + 16);
-            x.fillStyle = SP.brown;
+            x.fillStyle = ink;
             x.textAlign = "center";
             x.font = serif(400, 22, true);
             x.fillText("A Natural History of", px0 + pw / 2, H * 0.28);
@@ -4510,7 +4660,7 @@ function drawEditorial(i) {
             const half = Math.ceil(t.length / 2);
             x.fillText(t.slice(0, half).join(" "), px0 + pw / 2, H * 0.36);
             x.fillText(t.slice(half).join(" "), px0 + pw / 2, H * 0.42);
-            drawSpecimen(x, px0 + pw / 2, H * 0.62, Math.min(CW, H) * 0.2, rnd, accent);
+            drawSpecimen(x, px0 + pw / 2, H * 0.62, Math.min(CW, H) * 0.2, rnd, accent, ink, paper);
             x.font = serif(400, 18, true);
             x.fillText("Illustrated with coloured plates", px0 + pw / 2, H * 0.83);
             x.font = serif(400, 16);
@@ -4518,7 +4668,7 @@ function drawEditorial(i) {
             x.textAlign = "start";
         } else if (pkind === "text" || pkind === "contents") {
             let y = m + 20;
-            x.fillStyle = SP.brown;
+            x.fillStyle = ink;
             x.font = serif(400, 15, true);
             x.fillText(TITLES[(i + pi) % TITLES.length], X, y);
             x.fillText(String(12 + i * 7 + pi), X + CW - 30, y);
@@ -4531,7 +4681,7 @@ function drawEditorial(i) {
                     x.font = serif(400, 20);
                     x.fillText((k + 1) + ".  " + TITLES[(k + i) % TITLES.length], X, y);
                     x.fillText(String(3 + k * 17), X + CW - 30, y);
-                    x.strokeStyle = SP.line;
+                    x.strokeStyle = mixHex(paper, ink, 0.3);
                     x.setLineDash([2, 5]);
                     x.beginPath();
                     x.moveTo(X + 320, y - 6);
@@ -4548,24 +4698,24 @@ function drawEditorial(i) {
                 x.font = serif(700, 96);
                 x.fillText("T", X, y + 80);
                 y += 8;
-                textBars(x, X + 74, y, CW - 74, 4, 22, "#cfc5b4", rnd);
-                textBars(x, X, y + 4 * 22, CW, Math.floor((H - m - y - 110) / 22), 22, "#cfc5b4", rnd);
+                textBars(x, X + 74, y, CW - 74, 4, 22, mixHex(paper, ink, 0.22), rnd);
+                textBars(x, X, y + 4 * 22, CW, Math.floor((H - m - y - 110) / 22), 22, mixHex(paper, ink, 0.22), rnd);
             }
         } else if (pkind === "plate") {
-            x.fillStyle = SP.brown;
+            x.fillStyle = ink;
             x.textAlign = "center";
             x.font = serif(400, 16);
             x.fillText("PLATE " + ["IV", "VII", "XII", "XIX", "XXIII"][(i + pi) % 5], px0 + pw / 2, m + 10);
             const bh = H - m * 2 - 120;
-            x.strokeStyle = "#b9ad99";
+            x.strokeStyle = mixHex(paper, ink, 0.35);
             x.strokeRect(X, m + 34, CW, bh);
-            if ((i + pi) % 2) drawBotanical(x, px0 + pw / 2, m + 34 + bh, bh * 0.92, rnd, accent);
-            else drawSpecimen(x, px0 + pw / 2, m + 34 + bh / 2, Math.min(CW, bh) * 0.34, rnd, accent);
+            if ((i + pi) % 2) drawBotanical(x, px0 + pw / 2, m + 34 + bh, bh * 0.92, rnd, accent, ink, paper, leaf);
+            else drawSpecimen(x, px0 + pw / 2, m + 34 + bh / 2, Math.min(CW, bh) * 0.34, rnd, accent, ink, paper);
             x.font = serif(400, 20, true);
             x.fillText(["Fig. 1. Common Sorrel", "Fig. 2. Chambered Shell", "Fig. 3. Wild Columbine", "Fig. 4. Garden Snail"][(i + pi) % 4], px0 + pw / 2, m + 34 + bh + 46);
             x.textAlign = "start";
         } else {
-            x.fillStyle = SP.brown;
+            x.fillStyle = ink;
             x.textAlign = "center";
             x.font = serif(700, 30);
             x.fillText("Hours of Daylight", px0 + pw / 2, m + 30);
@@ -4582,7 +4732,7 @@ function drawEditorial(i) {
                 x.fillStyle = mixColor(accent, paper, 0.15 + (1 - v) * 0.6);
                 x.fill();
             }
-            x.strokeStyle = SP.brown;
+            x.strokeStyle = ink;
             for (let k = 1; k <= 4; k++) {
                 x.beginPath();
                 x.arc(cx, cy, R * k / 4, 0, Math.PI * 2);
@@ -4620,8 +4770,7 @@ function hatch(x, X, Y, W, H, step, angle, color) {
     x.restore();
 }
 
-function drawBotanical(x, cx, base, h, rnd, accent) {
-    const ink = SP.brown;
+function drawBotanical(x, cx, base, h, rnd, accent, ink = SP.brown, paper = "#f3ecdf", leaf = SP.accents[1]) {
     x.strokeStyle = ink;
     x.lineWidth = 2;
     const top = base - h;
@@ -4640,7 +4789,7 @@ function drawBotanical(x, cx, base, h, rnd, accent) {
         const L = h * (0.16 - k * 0.012);
         x.beginPath();
         x.ellipse(side * L / 2, 0, L / 2, L / 6, 0, 0, Math.PI * 2);
-        x.fillStyle = mixColor(SP.accents[1], "#f3ecdf", 0.25 + rnd() * 0.2);
+        x.fillStyle = mixColor(leaf, paper, 0.25 + rnd() * 0.2);
         x.fill();
         x.save();
         x.clip();
@@ -4661,20 +4810,20 @@ function drawBotanical(x, cx, base, h, rnd, accent) {
         x.rotate(a);
         x.beginPath();
         x.ellipse(0, -h * 0.06, h * 0.035, h * 0.07, 0, 0, Math.PI * 2);
-        x.fillStyle = mixColor(accent, "#f3ecdf", 0.2);
+        x.fillStyle = mixColor(accent, paper, 0.2);
         x.fill();
         x.stroke();
         x.restore();
     }
     x.beginPath();
     x.arc(cx, fy, h * 0.025, 0, Math.PI * 2);
-    x.fillStyle = SP.accents[3];
+    x.fillStyle = mixHex(accent, ink, 0.4);
     x.fill();
     x.stroke();
     x.lineWidth = 1;
 }
 
-function drawSpecimen(x, cx, cy, R, rnd, accent) {
+function drawSpecimen(x, cx, cy, R, rnd, accent, ink = SP.brown, paper = "#f3ecdf") {
     x.save();
     x.translate(cx, cy);
     x.rotate(rnd() * Math.PI * 2);
@@ -4691,10 +4840,10 @@ function drawSpecimen(x, cx, cy, R, rnd, accent) {
         const r = R * 0.04 * Math.exp(b * t) * 0.55;
         x.beginPath();
         x.arc(px * 0.55, py * 0.55, r, 0, Math.PI * 2);
-        x.fillStyle = mixColor(accent, "#f3ecdf", 0.15 + 0.6 * (1 - k / steps));
+        x.fillStyle = mixColor(accent, paper, 0.15 + 0.6 * (1 - k / steps));
         x.fill();
     }
-    x.strokeStyle = SP.brown;
+    x.strokeStyle = ink;
     x.lineWidth = 1.5;
     x.beginPath();
     for (let k = 0; k <= steps; k++) {
@@ -4707,24 +4856,78 @@ function drawSpecimen(x, cx, cy, R, rnd, accent) {
     x.lineWidth = 1;
 }
 
+function palGen(tag, i) {
+    const r = mulberry(hashStr("pal:" + tag + ":" + i));
+    const schemes = ["vivid", "pastel", "earth", "neon", "mono", "duo", "primary", "analog", "candy", "muted"];
+    const scheme = schemes[Math.floor(r() * schemes.length)];
+    const h0 = r() * 360;
+    const hsv = (h, s, v) => hsvToHex(((h % 360) + 360) % 360, clamp(s, 0, 1), clamp(v, 0, 1));
+    const lightBg = r() < 0.6;
+    let cols = [];
+    let bg;
+    if (scheme === "vivid") {
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 72 + (r() - 0.5) * 20, 0.72 + r() * 0.2, 0.82 + r() * 0.15));
+        bg = lightBg ? hsv(h0, 0.05, 0.97) : hsv(h0 + 200, 0.45, 0.15);
+    } else if (scheme === "pastel") {
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 60 + r() * 20, 0.22 + r() * 0.18, 0.93 + r() * 0.07));
+        bg = lightBg ? hsv(h0 + 180, 0.04, 0.99) : hsv(h0 + 30, 0.14, 0.95);
+    } else if (scheme === "earth") {
+        const hs = [20, 35, 48, 95, 140, 10];
+        for (let k = 0; k < 5; k++) cols.push(hsv(hs[Math.floor(r() * hs.length)] + (r() - 0.5) * 12, 0.35 + r() * 0.3, 0.42 + r() * 0.4));
+        bg = lightBg ? hsv(40, 0.1, 0.94) : hsv(25, 0.4, 0.17);
+    } else if (scheme === "neon") {
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 67, 0.85 + r() * 0.15, 1));
+        bg = hsv(h0 + 240, 0.55, 0.08 + r() * 0.06);
+    } else if (scheme === "mono") {
+        const s = 0.45 + r() * 0.4;
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + (r() - 0.5) * 10, s, 0.25 + k * 0.17));
+        bg = lightBg ? hsv(h0, 0.06, 0.97) : hsv(h0, 0.6, 0.12);
+    } else if (scheme === "duo") {
+        const a = hsv(h0, 0.75, 0.85);
+        const b = hsv(h0 + 160 + r() * 40, 0.7, 0.55);
+        cols = [a, b, mixHex(a, b, 0.5), mixHex(a, "#ffffff", 0.45), mixHex(b, "#000000", 0.35)];
+        bg = lightBg ? mixHex(a, "#ffffff", 0.88) : mixHex(b, "#000000", 0.7);
+    } else if (scheme === "primary") {
+        cols = ["#e2321f", "#f3c22e", "#1f4ea6", "#141414", "#2f8f5b"];
+        bg = lightBg ? "#f2ede2" : "#151515";
+    } else if (scheme === "analog") {
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + (k - 2) * 22, 0.55 + r() * 0.3, 0.62 + r() * 0.33));
+        bg = lightBg ? hsv(h0 + 180, 0.05, 0.96) : hsv(h0, 0.5, 0.16);
+    } else if (scheme === "candy") {
+        const hs = [330, 190, 50, 150, 270];
+        for (let k = 0; k < 5; k++) cols.push(hsv(hs[k] + (r() - 0.5) * 20, 0.42 + r() * 0.2, 1));
+        bg = lightBg ? "#ffffff" : hsv(h0, 0.22, 1);
+    } else {
+        const start = Math.floor(r() * 8);
+        for (let k = 0; k < 5; k++) cols.push(SP.accents[(start + k * 3) % 8]);
+        bg = lightBg ? ["#f4efe6", "#ece5d8", "#efeae2", "#e7e2d9"][Math.floor(r() * 4)] : "#1e2022";
+    }
+    for (let k = cols.length - 1; k > 0; k--) {
+        const j = Math.floor(r() * (k + 1));
+        [cols[k], cols[j]] = [cols[j], cols[k]];
+    }
+    const dark = luminance(bg) < 0.35;
+    const ink = dark ? mixHex(bg, "#ffffff", 0.88) : mixHex(bg, "#000000", 0.82);
+    return { scheme, bg, ink, cols, dark };
+}
+
 // Generative art
 
 function drawGenerative(i) {
     const rnd = mulberry(hashStr("gen" + i));
-    const aspect = [1, 4 / 5, 3 / 2, 2 / 3][i % 4];
+    const aspect = [1, 4 / 5, 3 / 2, 2 / 3][hpick("gsz", i, 4)];
     const base = 1000;
     const W = aspect >= 1 ? base : base * aspect;
     const H = aspect >= 1 ? base / aspect : base;
     const c = sampleCanvas(W, H);
     const x = c.getContext("2d");
-    const dark = i % 6 === 4;
-    const bg = dark ? "#1e2022" : ["#f4efe6", "#ece5d8", "#efeae2", "#e7e2d9"][i % 4];
-    const pal = [];
-    const start = Math.floor(rnd() * 8);
-    for (let k = 0; k < 4; k++) pal.push(SP.accents[(start + k * 3) % 8]);
+    const P = palGen("gen", i);
+    const dark = P.dark;
+    const bg = P.bg;
+    const pal = P.cols.slice(0, 4);
     x.fillStyle = bg;
     x.fillRect(0, 0, W, H);
-    const kind = ["bauhaus", "contours", "arcs", "halftone", "flow", "truchet"][i % 6];
+    const kind = ["bauhaus", "contours", "arcs", "halftone", "flow", "truchet", "stripes", "dots", "waves", "blocks", "orbs", "rings"][hpick("gk", i, 12)];
     if (kind === "bauhaus") {
         const n = 3;
         const cw = W / n;
@@ -4762,7 +4965,7 @@ function drawGenerative(i) {
         const levels = 16;
         for (let l = 0; l < levels; l++) {
             const thr = -2.2 + (l / levels) * 4.6;
-            x.strokeStyle = l % 4 === 0 ? pal[0] : mixColor(dark ? "#e8e2d6" : SP.brown, bg, 0.3);
+            x.strokeStyle = l % 4 === 0 ? pal[0] : mixColor(P.ink, bg, 0.3);
             x.lineWidth = l % 4 === 0 ? 2.4 : 1.2;
             x.beginPath();
             for (let r = 0; r < rows - 1; r++) {
@@ -4842,6 +5045,93 @@ function drawGenerative(i) {
             x.stroke();
         }
         x.globalAlpha = 1;
+    } else if (kind === "stripes") {
+        const ang = [Math.PI / 4, -Math.PI / 4, Math.PI / 2, 0, Math.PI / 6][Math.floor(rnd() * 5)];
+        const bw = 24 + rnd() * 70;
+        x.save();
+        x.translate(W / 2, H / 2);
+        x.rotate(ang);
+        const R = Math.hypot(W, H);
+        let k = 0;
+        for (let d = -R; d < R; d += bw) {
+            x.fillStyle = P.cols[k % P.cols.length];
+            x.fillRect(-R, d, R * 2, bw * (0.35 + rnd() * 0.65));
+            k++;
+        }
+        x.restore();
+    } else if (kind === "dots") {
+        const n = 5 + Math.floor(rnd() * 8);
+        const step = W / n;
+        for (let py = step / 2; py < H + step; py += step) {
+            for (let px = step / 2; px < W + step; px += step) {
+                x.fillStyle = P.cols[Math.floor(rnd() * P.cols.length)];
+                x.beginPath();
+                x.arc(px, py, step * (0.15 + rnd() * 0.33), 0, Math.PI * 2);
+                x.fill();
+            }
+        }
+    } else if (kind === "waves") {
+        const bands = 7 + Math.floor(rnd() * 8);
+        const amp = H / bands * (0.4 + rnd() * 0.8);
+        const fr = (1 + rnd() * 3) * Math.PI * 2 / W;
+        for (let k = 0; k < bands; k++) {
+            const y0 = H * (k + 0.5) / bands;
+            const ph = rnd() * 6;
+            x.fillStyle = P.cols[k % P.cols.length];
+            x.beginPath();
+            x.moveTo(0, H);
+            for (let px = 0; px <= W; px += 8) x.lineTo(px, y0 + Math.sin(px * fr + ph) * amp);
+            x.lineTo(W, H);
+            x.fill();
+        }
+    } else if (kind === "blocks") {
+        const split = (bx, by, bw, bh, depth) => {
+            if (depth > 4 || (depth > 1 && rnd() < 0.3) || bw < 90 || bh < 90) {
+                x.fillStyle = rnd() < 0.55 ? bg : P.cols[Math.floor(rnd() * P.cols.length)];
+                x.fillRect(bx, by, bw, bh);
+                x.strokeStyle = P.ink;
+                x.lineWidth = 10;
+                x.strokeRect(bx, by, bw, bh);
+                return;
+            }
+            if (bw > bh) {
+                const t = bw * (0.3 + rnd() * 0.4);
+                split(bx, by, t, bh, depth + 1);
+                split(bx + t, by, bw - t, bh, depth + 1);
+            } else {
+                const t = bh * (0.3 + rnd() * 0.4);
+                split(bx, by, bw, t, depth + 1);
+                split(bx, by + t, bw, bh - t, depth + 1);
+            }
+        };
+        split(0, 0, W, H, 0);
+    } else if (kind === "orbs") {
+        for (let k = 0; k < 7; k++) {
+            const ox = rnd() * W;
+            const oy = rnd() * H;
+            const R = Math.min(W, H) * (0.3 + rnd() * 0.5);
+            const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, R);
+            const col = P.cols[k % P.cols.length];
+            g2.addColorStop(0, col);
+            g2.addColorStop(1, col + "00");
+            x.fillStyle = g2;
+            x.fillRect(0, 0, W, H);
+        }
+    } else if (kind === "rings") {
+        const cxs = 1 + Math.floor(rnd() * 3);
+        for (let q = 0; q < cxs; q++) {
+            const ox = W * (0.2 + rnd() * 0.6);
+            const oy = H * (0.2 + rnd() * 0.6);
+            const R = Math.min(W, H) * (0.25 + rnd() * 0.3);
+            const n = 5 + Math.floor(rnd() * 6);
+            x.lineWidth = R / n * (0.35 + rnd() * 0.4);
+            for (let k = n; k > 0; k--) {
+                x.strokeStyle = P.cols[(k + q) % P.cols.length];
+                x.beginPath();
+                x.arc(ox, oy, R * k / n, 0, Math.PI * 2);
+                x.stroke();
+            }
+        }
     } else {
         drawTruchet(x, W, H, pal, bg, rnd);
     }
@@ -4991,7 +5281,7 @@ function sparkle(x, cx, cy, s) {
 function drawCard(i) {
     const rnd = mulberry(hashStr("card" + i));
     const T0 = CARD_TYPES[i % CARD_TYPES.length];
-    const hs = i < CARD_TYPES.length ? 0 : hjitter("cdh", i, 22);
+    const hs = i < CARD_TYPES.length ? 0 : hjitter("cdh", i, 45);
     const T = Object.assign({}, T0, { c1: shiftHue(T0.c1, hs), c2: shiftHue(T0.c2, hs * 0.8) });
     const rarity = 1 + ((i * 7) % 5);
     const holo = rarity >= 4;
@@ -5163,7 +5453,14 @@ const LAND_PALETTES = [
     { top: "#b3c1a4", bottom: "#ecebd8", sun: "#fbf8e8", haze: "#a9b596", near: "#3e4a36" },
     { top: "#f5b8c0", bottom: "#fdeee0", sun: "#ffffff", haze: "#a9d3c8", near: "#3f706b" },
     { top: "#474e57", bottom: "#9ba2a4", sun: null, haze: "#7b8387", near: "#22272b" },
-    { top: "#3a7bd5", bottom: "#d4f1ff", sun: "#ffffff", haze: "#72b8c9", near: "#1d3b2a" }
+    { top: "#3a7bd5", bottom: "#d4f1ff", sun: "#ffffff", haze: "#72b8c9", near: "#1d3b2a" },
+    { top: "#0b1a2e", bottom: "#1f6f6a", sun: "#c8ffe8", haze: "#2a8f7d", near: "#04100f", night: true },
+    { top: "#d9452b", bottom: "#f8c66b", sun: "#fff4d1", haze: "#c9623a", near: "#3a1410" },
+    { top: "#9c8ad8", bottom: "#f3d2e8", sun: "#fff6fb", haze: "#b48cc8", near: "#3c2a58" },
+    { top: "#2a0845", bottom: "#ff3d81", sun: "#ffe27a", haze: "#b02a86", near: "#14031f" },
+    { top: "#2b2b2b", bottom: "#d8d8d8", sun: "#ffffff", haze: "#a8a8a8", near: "#111111" },
+    { top: "#063a63", bottom: "#4fc3e8", sun: "#ffffff", haze: "#2f8fbf", near: "#021a2c" },
+    { top: "#f7d9a8", bottom: "#fff3dc", sun: "#ff7a3d", haze: "#e8a36a", near: "#7a2e14" }
 ];
 
 let grainTile = null;
@@ -5236,6 +5533,7 @@ function drawLandscape(i) {
     const [W, H] = landSize(i);
     const c = sampleCanvas(W, H);
     const x = c.getContext("2d");
+    const flat = hpick("lst", i, 3) === 0;
     const water = i % 3 === 1;
     const trees = i % 4 === 2 || i % 7 === 5;
     const horizon = water ? H * (0.6 + rnd() * 0.1) : H;
@@ -5258,7 +5556,12 @@ function drawLandscape(i) {
     const sx = W * (0.22 + rnd() * 0.56);
     const sy = horizon * (0.28 + rnd() * 0.22);
     const sr = Math.min(W, H) * (0.045 + rnd() * 0.04);
-    if (P.sun) {
+    if (P.sun && flat) {
+        x.fillStyle = P.sun;
+        x.beginPath();
+        x.arc(sx, sy, sr * 1.4, 0, Math.PI * 2);
+        x.fill();
+    } else if (P.sun) {
         const glow = x.createRadialGradient(sx, sy, sr * 0.5, sx, sy, Math.max(W, H) * 0.45);
         glow.addColorStop(0, P.sun + "b0");
         glow.addColorStop(0.25, P.sun + "40");
@@ -5270,7 +5573,7 @@ function drawLandscape(i) {
         x.arc(sx, sy, sr, 0, Math.PI * 2);
         x.fill();
     }
-    const clouds = P.night ? 2 : 3 + Math.floor(rnd() * 5);
+    const clouds = flat ? 0 : P.night ? 2 : 3 + Math.floor(rnd() * 5);
     for (let k = 0; k < clouds; k++) {
         const cx = rnd() * W;
         const cy = horizon * (0.08 + rnd() * 0.4);
@@ -5303,7 +5606,7 @@ function drawLandscape(i) {
         for (let px = 0; px <= W + step; px += step) {
             profile.push(base - amp * noise(px * freq * 3 + off, oct));
         }
-        if (k > 0) {
+        if (k > 0 && !flat) {
             const top = Math.min(...profile) - H * 0.05;
             const mist = x.createLinearGradient(0, top, 0, base + amp * 0.2);
             mist.addColorStop(0, P.haze + "00");
@@ -5368,7 +5671,7 @@ function drawLandscape(i) {
         }
         x.globalAlpha = 1;
     }
-    addGrain(x, W, H, 0.1);
+    addGrain(x, W, H, flat ? 0.04 : 0.1);
     return c;
 }
 
@@ -5380,9 +5683,14 @@ const STAMP_BRIGHT = [
     { bg: "#2ec4b6", a: "#ff9f1c", b: "#ffbf69", c: "#cbf3f0", d: "#0b3954" },
     { bg: "#e63946", a: "#f1faee", b: "#a8dadc", c: "#457b9d", d: "#1d3557" },
     { bg: "#9bc53d", a: "#fde74c", b: "#e55934", c: "#fa7921", d: "#1f2f16" },
-    { bg: "#b8b5ff", a: "#ff8fab", b: "#ffd6e0", c: "#5e548e", d: "#231942" }
+    { bg: "#b8b5ff", a: "#ff8fab", b: "#ffd6e0", c: "#5e548e", d: "#231942" },
+    { bg: "#ffd6a5", a: "#ff6b6b", b: "#4ecdc4", c: "#ffe66d", d: "#1a535c" },
+    { bg: "#1d3557", a: "#e63946", b: "#f1faee", c: "#a8dadc", d: "#0b1320" },
+    { bg: "#c1fba4", a: "#7bf1a8", b: "#ff70a6", c: "#70d6ff", d: "#2b2d42" },
+    { bg: "#f3e8d2", a: "#b5654a", b: "#d6a84e", c: "#5f7a61", d: "#3b2a20" },
+    { bg: "#111111", a: "#ff5a36", b: "#ffd23f", c: "#3bceac", d: "#111111" }
 ];
-const STAMP_INKS = ["#1f4e79", "#7a2e2e", "#2f5d50", "#5b3a6e", "#33302c", "#8a5a1e"];
+const STAMP_INKS = ["#1f4e79", "#7a2e2e", "#2f5d50", "#5b3a6e", "#33302c", "#8a5a1e", "#0f6b78", "#a23a64", "#4a5a12"];
 const STAMP_LANDS = ["Calvera", "Norvik", "Isla Brava", "Montrelle", "Aldmoor", "Verlune", "Kestria", "Sandoval"];
 const STAMP_MOTIFS = ["landscape", "flower", "forms", "waves", "lighthouse", "balloon", "butterfly", "pear"];
 const STAMP_CAPTIONS = { landscape: "Highlands", flower: "Wild flora", forms: "Modern design", waves: "Coastline", lighthouse: "Lighthouses", balloon: "Air post", butterfly: "Butterflies", pear: "Orchards" };
@@ -5641,12 +5949,13 @@ function drawStamp(i) {
         x.fillStyle = ink;
         x.fillText(value, X + 30, Y + 22);
     } else {
-        x.fillStyle = C.d;
+        x.fillStyle = luminance(C.bg) < 0.25 ? "#ffffff" : C.d;
         x.textBaseline = "alphabetic";
         x.textAlign = "left";
         x.font = "800 " + Math.round(Math.min(IW, IH) * 0.13) + "px " + sans;
         if ("letterSpacing" in x) x.letterSpacing = "0px";
         x.fillText(value, X + 22, Y + 22 + Math.min(IW, IH) * 0.11);
+        x.fillStyle = C.d;
         x.textBaseline = "middle";
         x.font = "800 30px " + sans;
         if ("letterSpacing" in x) x.letterSpacing = "4px";
@@ -5800,7 +6109,7 @@ function updateUI() {
     $("#lightToggle").textContent = S.lightOn ? "Turn off" : "Turn on";
     $("#transToggle").textContent = S.exportTransparent ? "On" : "Off";
     $("#transToggle").disabled = S.exportFormat === "jpeg";
-    $("#download").textContent = "Download " + FORMAT_INFO[S.exportFormat].label;
+    $("#download").textContent = (useShare ? "Save or share " : "Download ") + FORMAT_INFO[S.exportFormat].label;
     const p3Btn = $('.seg[data-key=colorSpace] button[data-v="p3"]');
     if (p3Btn) p3Btn.disabled = !supportsP3;
     LAYOUTS.forEach((l) => document.body.classList.toggle("layout-" + l, S.layout === l));
@@ -6712,7 +7021,19 @@ canvas.addEventListener("pointerdown", (e) => {
         mode = "pan";
     } else if (tool === "arrange") {
         const hit = hitTest(p.x, p.y, null);
-        const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+        const touch = e.pointerType === "touch";
+        const additive = e.shiftKey || e.metaKey || e.ctrlKey || touch;
+        if (hit && touch) {
+            const q = raycast(p.x, p.y);
+            const group = selection.has(hit) && selection.size > 1 && q;
+            drag = { mode: group ? "group" : "card", start: p, last: p, moved: false, collapse: false, hit, touchTap: true, grab: q ? { x: hit.x - q.x, y: hit.y - q.y } : { x: 0, y: 0 } };
+            if (group) {
+                drag.members = order.filter((i) => selection.has(i));
+                drag.offsets = new Map(drag.members.map((m) => [m, { x: m.x - q.x, y: m.y - q.y }]));
+            }
+            requestRender();
+            return;
+        }
         if (hit) {
             const q = raycast(p.x, p.y);
             let collapse = false;
@@ -6735,7 +7056,7 @@ canvas.addEventListener("pointerdown", (e) => {
             requestRender();
             return;
         }
-        drag = { mode: "marquee", start: p, last: p, base: additive ? new Set(selection) : new Set() };
+        drag = { mode: "marquee", start: p, last: p, touch, base: additive ? new Set(selection) : new Set() };
         if (!additive) selection.clear();
         updateSelectionUI();
         requestRender();
@@ -6776,6 +7097,11 @@ canvas.addEventListener("pointermove", (e) => {
         if (!drag.moved && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) < 4) return;
         if (!drag.moved) {
             drag.moved = true;
+            if (drag.touchTap) {
+                selection.clear();
+                selection.add(drag.hit);
+                updateSelectionUI();
+            }
             dragInst = drag.hit;
             dragSet.add(drag.hit);
             canvas.classList.add("grabbing");
@@ -6807,6 +7133,18 @@ canvas.addEventListener("pointermove", (e) => {
 });
 
 function endDrag() {
+    if (drag && drag.touchTap && !drag.moved) {
+        if (selection.has(drag.hit)) selection.delete(drag.hit);
+        else selection.add(drag.hit);
+        updateSelectionUI();
+        drag = null;
+        requestRender();
+        return;
+    }
+    if (drag && drag.mode === "marquee" && drag.touch && Math.hypot(drag.last.x - drag.start.x, drag.last.y - drag.start.y) < 4) {
+        selection.clear();
+        updateSelectionUI();
+    }
     if (drag && drag.mode === "group") {
         if (drag.moved) {
             if (drag.lastQ) dropGroup(drag.lastQ, drag.members, drag.offsets);
@@ -6860,7 +7198,8 @@ function updateSelectionUI() {
     });
     const btn = $("#removeBtn");
     btn.hidden = selection.size === 0;
-    btn.querySelector("span").textContent = "Remove " + selection.size;
+    btn.querySelector("span").innerHTML = '<span class="lbl">Remove </span>' + selection.size;
+    btn.setAttribute("aria-label", "Remove " + selection.size + " selected");
     requestRender();
 }
 
@@ -7365,7 +7704,7 @@ $$("#sortMenu button").forEach((b) => b.addEventListener("click", () => {
 }));
 document.addEventListener("pointerdown", (e) => {
     $$(".menu").forEach((m) => {
-        if (!m.parentElement.contains(e.target)) m.classList.remove("show");
+        if (!m.contains(e.target) && !(m.menuButton && m.menuButton.contains(e.target))) m.classList.remove("show");
     });
 });
 document.addEventListener("pointerdown", (e) => {
@@ -7565,9 +7904,25 @@ let toastTimer = 0;
 function toast(msg, ms) {
     const el = $("#toast");
     el.textContent = msg;
+    el.classList.remove("action");
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), ms || 2600);
+}
+
+function toastAction(msg, label, fn) {
+    const el = $("#toast");
+    el.textContent = msg;
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.addEventListener("click", () => {
+        el.classList.remove("show", "action");
+        fn();
+    });
+    el.appendChild(b);
+    el.classList.add("show", "action");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show", "action"), 10000);
 }
 
 function convertTitles(root) {
@@ -7627,35 +7982,114 @@ $("#about").addEventListener("pointerdown", (e) => {
     if (e.target.id === "about") $("#about").classList.remove("show");
 });
 
-const smallScreen = window.matchMedia("(max-width: 820px)");
+const smallScreen = window.matchMedia("(max-width: 600px), (max-height: 500px)");
+if (smallScreen.matches) document.body.classList.add("panel-hidden");
 
-function applyScreenSize() {
-    document.body.classList.toggle("panel-hidden", smallScreen.matches);
-    requestRender();
+// Menus live in a top layer so nothing can clip them
+
+const menuLayer = document.createElement("div");
+menuLayer.id = "menuLayer";
+document.body.appendChild(menuLayer);
+
+function placeMenu(m) {
+    const btn = m.menuButton;
+    if (!btn) return;
+    const b = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const narrow = vw < 600;
+    m.style.maxHeight = "";
+    m.style.width = narrow ? vw - 16 + "px" : "";
+    const w = Math.min(m.offsetWidth, vw - 16);
+    const below = b.top + b.height / 2 < vh / 2;
+    if (below) {
+        m.style.top = b.bottom + 6 + "px";
+        m.style.bottom = "auto";
+        m.style.maxHeight = vh - b.bottom - 14 + "px";
+    } else {
+        m.style.top = "auto";
+        m.style.bottom = vh - b.top + 8 + "px";
+        m.style.maxHeight = b.top - 16 + "px";
+    }
+    const left = narrow ? 8 : below ? b.right - w : b.left - 4;
+    m.style.left = clamp(left, 8, vw - w - 8) + "px";
 }
 
-if (smallScreen.addEventListener) smallScreen.addEventListener("change", applyScreenSize);
-if (smallScreen.matches) document.body.classList.add("panel-hidden");
-stage.addEventListener("pointerdown", (e) => {
-    if (smallScreen.matches && !document.body.classList.contains("panel-hidden") && !e.target.closest("#toolbar")) {
-        document.body.classList.add("panel-hidden");
+$$(".menu").forEach((m) => {
+    m.menuButton = m.parentElement.querySelector(":scope > button");
+    menuLayer.appendChild(m);
+    new MutationObserver(() => {
+        if (m.classList.contains("show")) placeMenu(m);
+    }).observe(m, { attributes: true, attributeFilter: ["class"] });
+});
+window.addEventListener("resize", () => $$(".menu.show").forEach(placeMenu));
+
+// Resizable bottom sheet for the panel on narrow, tall screens
+
+const sheetGrip = $("#sheetGrip");
+try {
+    const h = parseFloat(localStorage.getItem(STORE_KEY + "-sheet"));
+    if (h > 100) document.documentElement.style.setProperty("--sheet-h", h + "px");
+} catch (e) {
+    sheetGrip.dataset.ok = "0";
+}
+sheetGrip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sheetGrip.setPointerCapture(e.pointerId);
+    const panel = $("#panel");
+    const startY = e.clientY;
+    const startH = panel.getBoundingClientRect().height;
+    const move = (ev) => {
+        const h = clamp(startH - (ev.clientY - startY), 120, window.innerHeight - 200);
+        document.documentElement.style.setProperty("--sheet-h", h + "px");
         requestRender();
-    }
-}, true);
+    };
+    const up = () => {
+        sheetGrip.removeEventListener("pointermove", move);
+        sheetGrip.removeEventListener("pointerup", up);
+        sheetGrip.removeEventListener("pointercancel", up);
+        try {
+            localStorage.setItem(STORE_KEY + "-sheet", String(Math.round(panel.getBoundingClientRect().height)));
+        } catch (err) {
+            return;
+        }
+    };
+    sheetGrip.addEventListener("pointermove", move);
+    sheetGrip.addEventListener("pointerup", up);
+    sheetGrip.addEventListener("pointercancel", up);
+});
 
 const touches = new Map();
 let pinch = null;
+
+function twoFinger() {
+    const [a, b] = [...touches.values()];
+    return { a, b, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+
+function spinAt(px, py, deg) {
+    const before = raycast(px, py);
+    S.spin = ((S.spin + deg + 540) % 360) - 180;
+    const after = raycast(px, py);
+    if (before && after) {
+        S.cx += before.x - after.x;
+        S.cy += before.y - after.y;
+    }
+}
 
 canvas.addEventListener("pointerdown", (e) => {
     if (e.pointerType !== "touch") return;
     touches.set(e.pointerId, localPoint(e));
     if (touches.size === 2) {
+        if (drag && drag.mode === "card" && drag.moved) endDrag();
         drag = null;
         dragInst = null;
         dragSet.clear();
         $("#marquee").style.display = "none";
-        const [a, b] = [...touches.values()];
-        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+        const t = twoFinger();
+        pinch = { start: t, last: t, mode: null, a0: Object.assign({}, t.a), b0: Object.assign({}, t.b) };
+        e.stopImmediatePropagation();
+    } else if (touches.size > 2) {
         e.stopImmediatePropagation();
     }
 }, true);
@@ -7663,15 +8097,37 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "touch" || !touches.has(e.pointerId)) return;
     touches.set(e.pointerId, localPoint(e));
-    if (touches.size === 2 && pinch) {
-        e.stopImmediatePropagation();
-        const [a, b] = [...touches.values()];
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        panBy(pinch.m.x, pinch.m.y, m.x, m.y);
-        if (d > 10 && pinch.d > 10) zoomAt(m.x, m.y, pinch.d / d);
-        pinch = { d, m };
+    if (touches.size >= 2) e.stopImmediatePropagation();
+    if (touches.size !== 2 || !pinch) return;
+    const t = twoFinger();
+    if (!pinch.mode) {
+        const da = { x: t.a.x - pinch.a0.x, y: t.a.y - pinch.a0.y };
+        const db = { x: t.b.x - pinch.b0.x, y: t.b.y - pinch.b0.y };
+        const moved = Math.max(Math.hypot(da.x, da.y), Math.hypot(db.x, db.y));
+        if (moved < 10) return;
+        const sideBySide = Math.abs(pinch.start.b.y - pinch.start.a.y) < Math.abs(pinch.start.b.x - pinch.start.a.x) * 0.8;
+        const together = da.y * db.y > 0 && Math.abs(da.y) > Math.abs(da.x) * 1.5 && Math.abs(db.y) > Math.abs(db.x) * 1.5;
+        const steady = Math.abs(t.d - pinch.start.d) < 24 && Math.abs(t.ang - pinch.start.ang) < 0.15;
+        pinch.mode = sideBySide && together && steady ? "tilt" : "free";
+        pinch.last = t;
+        return;
     }
+    const p = pinch.last;
+    if (pinch.mode === "tilt") {
+        S.tilt = clamp(S.tilt + (t.m.y - p.m.y) * 0.35, -89, 89);
+        changed();
+    } else {
+        panBy(p.m.x, p.m.y, t.m.x, t.m.y);
+        if (t.d > 10 && p.d > 10) zoomAt(t.m.x, t.m.y, p.d / t.d);
+        let da = t.ang - p.ang;
+        if (da > Math.PI) da -= Math.PI * 2;
+        if (da < -Math.PI) da += Math.PI * 2;
+        if (Math.abs(da) > 0.0005) {
+            spinAt(t.m.x, t.m.y, da * 180 / Math.PI);
+            changed();
+        }
+    }
+    pinch.last = t;
 }, true);
 
 const endTouch = (e) => {
