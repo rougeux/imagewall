@@ -8123,7 +8123,7 @@ canvas.addEventListener("pointermove", (e) => {
         if (da > Math.PI) da -= Math.PI * 2;
         if (da < -Math.PI) da += Math.PI * 2;
         if (Math.abs(da) > 0.0005) {
-            spinAt(t.m.x, t.m.y, da * 180 / Math.PI);
+            spinAt(t.m.x, t.m.y, -da * 180 / Math.PI);
             changed();
         }
     }
