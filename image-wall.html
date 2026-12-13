@@ -4857,15 +4857,144 @@ function drawSpecimen(x, cx, cy, R, rnd, accent, ink = SP.brown, paper = "#f3ecd
     x.lineWidth = 1;
 }
 
-function tame(hex) {
-    const c = hexToHsv(hex);
-    let sat = c.s;
-    let val = c.v;
-    if (sat > 0.6) sat = 0.6 + (sat - 0.6) * 0.3;
-    if (sat > 0.4 && val > 0.84) val = 0.84 + (val - 0.84) * 0.3 - (sat - 0.4) * 0.12;
-    const greenish = c.h > 60 && c.h < 170;
-    if (greenish && sat > 0.45) sat -= 0.06;
-    return hsvToHex(c.h, sat, val);
+function toOklch(hex) {
+    const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const [r, g, b] = hexToRgb(hex).map(lin);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return { L, C: Math.hypot(A, B), h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
+}
+
+function oklchRgb(L, C, h) {
+    const A = C * Math.cos(h * Math.PI / 180);
+    const B = C * Math.sin(h * Math.PI / 180);
+    const l = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3);
+    const m = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3);
+    const s = Math.pow(L - 0.0894841775 * A - 1.291485548 * B, 3);
+    return [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+    ];
+}
+
+function oklch(L, C, h) {
+    const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+    let c = Math.max(0, C);
+    let rgb = oklchRgb(L, c, h);
+    while (c > 0 && rgb.some((v) => v < -0.0005 || v > 1.0005)) {
+        c -= 0.004;
+        rgb = oklchRgb(L, Math.max(0, c), h);
+    }
+    return "#" + rgb.map((v) => Math.round(clamp(gam(clamp(v, 0, 1)), 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+function tame(hex, maxC = 0.17) {
+    const c = toOklch(hex);
+    return c.C <= maxC ? hex : oklch(c.L, maxC, c.h);
+}
+
+const GEN_PALETTES = [
+    ["#264653", "#2a9d8f", "#e9c46a", "#f4a261", "#e76f51"],
+    ["#003049", "#d62828", "#f77f00", "#fcbf49", "#eae2b7"],
+    ["#5f0f40", "#9a031e", "#fb8b24", "#e36414", "#0f4c5c"],
+    ["#22223b", "#4a4e69", "#9a8c98", "#c9ada7", "#f2e9e4"],
+    ["#2b2d42", "#8d99ae", "#edf2f4", "#ef233c", "#d90429"],
+    ["#606c38", "#283618", "#fefae0", "#dda15e", "#bc6c25"],
+    ["#3d405b", "#e07a5f", "#f4f1de", "#81b29a", "#f2cc8f"],
+    ["#0d3b66", "#faf0ca", "#f4d35e", "#ee964b", "#f95738"],
+    ["#1b4332", "#2d6a4f", "#52b788", "#b7e4c7", "#081c15"],
+    ["#3a0ca3", "#4361ee", "#4cc9f0", "#f72585", "#7209b7"],
+    ["#ffbe0b", "#fb5607", "#ff006e", "#8338ec", "#3a86ff"],
+    ["#14213d", "#fca311", "#e5e5e5", "#ffffff", "#000000"],
+    ["#2f3e46", "#354f52", "#52796f", "#84a98c", "#cad2c5"],
+    ["#355070", "#6d597a", "#b56576", "#e56b6f", "#eaac8b"],
+    ["#8ecae6", "#219ebc", "#023047", "#ffb703", "#fb8500"],
+    ["#e63946", "#f1faee", "#a8dadc", "#457b9d", "#1d3557"],
+    ["#390099", "#9e0059", "#ff0054", "#ff5400", "#ffbd00"],
+    ["#005f73", "#0a9396", "#94d2bd", "#e9d8a6", "#ee9b00", "#ca6702", "#ae2012"],
+    ["#cdb4db", "#ffc8dd", "#ffafcc", "#bde0fe", "#a2d2ff"],
+    ["#283d3b", "#197278", "#edddd4", "#c44536", "#772e25"],
+    ["#0a0908", "#22333b", "#eae0d5", "#c6ac8f", "#5e503f"],
+    ["#f6bd60", "#f7ede2", "#f5cac3", "#84a59d", "#f28482"],
+    ["#1a1423", "#3d1e6d", "#8f3985", "#d7b8f3", "#f2e3bc"],
+    ["#0b3954", "#087e8b", "#bfd7ea", "#ff5a5f", "#c81d25"],
+    ["#432818", "#99582a", "#bb9457", "#ffe6a7", "#6f1d1b"],
+    ["#2e294e", "#541388", "#f1e9da", "#ffd400", "#d90368"],
+    ["#04080f", "#507dbc", "#a1c6ea", "#bbd1ea", "#dae3e5"],
+    ["#463f3a", "#8a817c", "#bcb8b1", "#f4f3ee", "#e0afa0"],
+    ["#0f4c5c", "#e36414", "#fb8b24", "#9a031e", "#5f0f40"],
+    ["#1d2d44", "#3e5c76", "#748cab", "#f0ebd8", "#e4b363"]
+];
+
+function curatedPal(tag, i) {
+    const r = mulberry(hashStr("cur:" + tag + ":" + i));
+    const base = GEN_PALETTES[Math.floor(r() * GEN_PALETTES.length)].map((c) => tame(c));
+    const sorted = base.slice().sort((a, b) => toOklch(a).L - toOklch(b).L);
+    const mode = r();
+    let bg;
+    if (mode < 0.35) bg = sorted[sorted.length - 1];
+    else if (mode < 0.6) bg = sorted[0];
+    else if (mode < 0.8) bg = ["#f3efe7", "#ebe7df", "#f6f4f0"][Math.floor(r() * 3)];
+    else bg = ["#17181b", "#1d1f24", "#201c1a"][Math.floor(r() * 3)];
+    const cols = base.filter((c) => c !== bg);
+    for (let k = cols.length - 1; k > 0; k--) {
+        const j = Math.floor(r() * (k + 1));
+        [cols[k], cols[j]] = [cols[j], cols[k]];
+    }
+    while (cols.length < 5) cols.push(cols[cols.length % Math.max(1, cols.length)]);
+    const dark = luminance(bg) < 0.35;
+    return { scheme: "curated", bg, ink: dark ? mixHex(bg, "#ffffff", 0.88) : mixHex(bg, "#000000", 0.82), cols, dark };
+}
+
+const SKY_TIMES = [
+    ["midday", 2], ["morning", 1.5], ["golden", 1.5], ["sunset", 1.6], ["sunrise", 1.2], ["dawn", 1],
+    ["bluehour", 1], ["night", 1.1], ["overcast", 1], ["storm", 0.5], ["fog", 0.9], ["winter", 0.9]
+];
+const TERRAINS = {
+    forest: [0.3, 0.06, 150],
+    pine: [0.24, 0.04, 170],
+    grass: [0.46, 0.08, 128],
+    desert: [0.5, 0.08, 62],
+    redrock: [0.42, 0.1, 38],
+    rocky: [0.4, 0.02, 255],
+    autumn: [0.4, 0.1, 48]
+};
+
+function skyPalette(i) {
+    const r = mulberry(hashStr("sky:" + i));
+    const tot = SKY_TIMES.reduce((a, t) => a + t[1], 0);
+    let x = r() * tot;
+    let time = SKY_TIMES[0][0];
+    for (const [name, w] of SKY_TIMES) {
+        x -= w;
+        if (x < 0) {
+            time = name;
+            break;
+        }
+    }
+    const j = (n) => (r() - 0.5) * 2 * n;
+    const tk = Object.keys(TERRAINS)[Math.floor(r() * 7)];
+    const T = TERRAINS[tk];
+    const land = (dl = 0, dc = 0) => oklch(T[0] + dl + j(0.04), T[1] + dc, T[2] + j(10));
+    const P = { time, terrain: tk, sun: null, night: false, low: false, high: false, moon: false, clouds: 4 };
+    if (time === "midday") Object.assign(P, { top: oklch(0.55 + j(0.04), 0.14, 252 + j(6)), mid: oklch(0.72, 0.1, 240), bottom: oklch(0.9, 0.04, 225), sun: "#fffdf6", haze: oklch(0.76, 0.06, 232), near: land(), high: true });
+    else if (time === "morning") Object.assign(P, { top: oklch(0.66 + j(0.04), 0.11, 240 + j(6)), mid: oklch(0.8, 0.07, 230), bottom: oklch(0.92, 0.03, 90), sun: "#fffbea", haze: oklch(0.8, 0.04, 225), near: land(0.03) });
+    else if (time === "golden") Object.assign(P, { top: oklch(0.64 + j(0.03), 0.09, 238), mid: oklch(0.8, 0.07, 80), bottom: oklch(0.88, 0.12, 78 + j(6)), sun: "#fff3c4", haze: oklch(0.72, 0.09, 65), near: oklch(T[0] - 0.04, T[1] + 0.03, (T[2] + 40) / 2), low: true });
+    else if (time === "sunset") Object.assign(P, { top: oklch(0.34 + j(0.04), 0.11, 280 + j(10)), mid: oklch(0.58, 0.16, 15 + j(10)), bottom: oklch(0.76, 0.16, 55 + j(8)), sun: "#ffe0a3", haze: oklch(0.5, 0.12, 18), near: oklch(0.16, 0.04, 300), low: true });
+    else if (time === "sunrise") Object.assign(P, { top: oklch(0.58 + j(0.04), 0.08, 245), mid: oklch(0.8, 0.07, 30), bottom: oklch(0.88, 0.1, 75), sun: "#fff6d8", haze: oklch(0.7, 0.07, 40), near: oklch(T[0] - 0.08, T[1] * 0.7, T[2]), low: true });
+    else if (time === "dawn") Object.assign(P, { top: oklch(0.42 + j(0.03), 0.07, 262), mid: oklch(0.66, 0.07, 320), bottom: oklch(0.84, 0.08, 45), sun: "#fff1e6", haze: oklch(0.6, 0.06, 320), near: oklch(0.22, 0.03, 280), low: true });
+    else if (time === "bluehour") Object.assign(P, { top: oklch(0.28 + j(0.03), 0.09, 268), mid: oklch(0.45, 0.1, 275), bottom: oklch(0.66, 0.07, 330 + j(15)), sun: "#f4f1e8", haze: oklch(0.46, 0.06, 285), near: oklch(0.15, 0.03, 265), moon: true, clouds: 2 });
+    else if (time === "night") Object.assign(P, { top: oklch(0.13 + j(0.02), 0.04, 265), mid: oklch(0.2, 0.05, 262), bottom: oklch(0.3, 0.05, 252), sun: "#f2f0dc", haze: oklch(0.3, 0.04, 255), near: oklch(0.09, 0.02, 255), night: true, moon: true, clouds: 2 });
+    else if (time === "overcast") Object.assign(P, { top: oklch(0.62 + j(0.05), 0.012, 240), mid: oklch(0.74, 0.01, 240), bottom: oklch(0.84, 0.008, 90), haze: oklch(0.7, 0.012, 240), near: land(0, -T[1] * 0.4), clouds: 8 });
+    else if (time === "storm") Object.assign(P, { top: oklch(0.34 + j(0.04), 0.025, 250), mid: oklch(0.48, 0.03, 245), bottom: oklch(0.64, 0.03, 220), haze: oklch(0.48, 0.025, 240), near: oklch(T[0] - 0.12, T[1] * 0.4, T[2]), clouds: 9 });
+    else if (time === "fog") Object.assign(P, { top: oklch(0.8 + j(0.03), 0.015, 220), mid: oklch(0.86, 0.01, 210), bottom: oklch(0.92, 0.008, 90), sun: "#fbfaf4", haze: oklch(0.86, 0.012, 220), near: oklch(T[0] + 0.12, T[1] * 0.5, T[2]) });
+    else Object.assign(P, { top: oklch(0.7 + j(0.04), 0.08, 245), mid: oklch(0.84, 0.04, 235), bottom: oklch(0.94, 0.015, 230), sun: "#ffffff", haze: oklch(0.86, 0.03, 240), near: oklch(0.5, 0.03, 245), terrain: "snow" });
+    return P;
 }
 
 function palGen(tag, i) {
@@ -4934,7 +5063,7 @@ function drawGenerative(i) {
     const H = aspect >= 1 ? base / aspect : base;
     const c = sampleCanvas(W, H);
     const x = c.getContext("2d");
-    const P = palGen("gen", i);
+    const P = curatedPal("gen", i);
     const dark = P.dark;
     const bg = P.bg;
     const pal = P.cols.slice(0, 4);
@@ -5295,7 +5424,7 @@ function drawCard(i) {
     const rnd = mulberry(hashStr("card" + i));
     const T0 = CARD_TYPES[i % CARD_TYPES.length];
     const hs = i < CARD_TYPES.length ? 0 : hjitter("cdh", i, 45);
-    const T = Object.assign({}, T0, { c1: tame(shiftHue(T0.c1, hs)), c2: tame(shiftHue(T0.c2, hs * 0.8)) });
+    const T = Object.assign({}, T0, { c1: shiftHue(T0.c1, hs), c2: shiftHue(T0.c2, hs * 0.8) });
     const rarity = 1 + ((i * 7) % 5);
     const holo = rarity >= 4;
     const W = 630;
@@ -5454,28 +5583,6 @@ function drawTruchet(x, W, H, pal, bg, rnd) {
 
 // Landscapes
 
-const LAND_PALETTES = [
-    { top: "#2b2d6e", bottom: "#ff9a6b", sun: "#ffe3a3", haze: "#f08a7a", near: "#2a1f3d" },
-    { top: "#c3cac6", bottom: "#e8e6df", sun: "#f8f5ec", haze: "#b4bdb8", near: "#4d5b56" },
-    { top: "#1fa3b5", bottom: "#c9f2e6", sun: "#fff6c9", haze: "#7fd1c4", near: "#0d4a4f" },
-    { top: "#e5c39a", bottom: "#f6e3c8", sun: "#fff1dc", haze: "#d9a77c", near: "#7a4a33" },
-    { top: "#1b1035", bottom: "#c55a9e", sun: "#ffd1e0", haze: "#8a4d9e", near: "#180d2a" },
-    { top: "#a4b7c7", bottom: "#e3e9ee", sun: "#ffffff", haze: "#c0ccd6", near: "#56677a" },
-    { top: "#f3a84a", bottom: "#ffe4a0", sun: "#fff7d6", haze: "#e59a52", near: "#5b2e1f" },
-    { top: "#070b1f", bottom: "#26346a", sun: "#f2f0dc", haze: "#34437a", near: "#05070f", night: true },
-    { top: "#b3c1a4", bottom: "#ecebd8", sun: "#fbf8e8", haze: "#a9b596", near: "#3e4a36" },
-    { top: "#f5b8c0", bottom: "#fdeee0", sun: "#ffffff", haze: "#a9d3c8", near: "#3f706b" },
-    { top: "#474e57", bottom: "#9ba2a4", sun: null, haze: "#7b8387", near: "#22272b" },
-    { top: "#3a7bd5", bottom: "#d4f1ff", sun: "#ffffff", haze: "#72b8c9", near: "#1d3b2a" },
-    { top: "#0b1a2e", bottom: "#1f6f6a", sun: "#c8ffe8", haze: "#2a8f7d", near: "#04100f", night: true },
-    { top: "#d9452b", bottom: "#f8c66b", sun: "#fff4d1", haze: "#c9623a", near: "#3a1410" },
-    { top: "#9c8ad8", bottom: "#f3d2e8", sun: "#fff6fb", haze: "#b48cc8", near: "#3c2a58" },
-    { top: "#2a0845", bottom: "#ff3d81", sun: "#ffe27a", haze: "#b02a86", near: "#14031f" },
-    { top: "#2b2b2b", bottom: "#d8d8d8", sun: "#ffffff", haze: "#a8a8a8", near: "#111111" },
-    { top: "#063a63", bottom: "#4fc3e8", sun: "#ffffff", haze: "#2f8fbf", near: "#021a2c" },
-    { top: "#f7d9a8", bottom: "#fff3dc", sun: "#ff7a3d", haze: "#e8a36a", near: "#7a2e14" }
-];
-
 let grainTile = null;
 
 function grainPattern(x) {
@@ -5536,13 +5643,7 @@ function landSize(i) {
 
 function drawLandscape(i) {
     const rnd = mulberry(hashStr("land" + i));
-    const PA = LAND_PALETTES[hpick("lpa", i, LAND_PALETTES.length)];
-    const PB = LAND_PALETTES[hpick("lpb", i, LAND_PALETTES.length)];
-    const blend = PA.night || !PA.sun || PB.night || !PB.sun ? 0 : hpick("lpt", i, 100) / 100 * 0.45;
-    const hue = hjitter("lph", i, 14);
-    const P = Object.assign({}, PA);
-    ["top", "bottom", "haze", "near"].forEach((k) => { P[k] = tame(shiftHue(mixHex(PA[k], PB[k], blend), hue)); });
-    if (P.sun && PB.sun) P.sun = mixHex(PA.sun, PB.sun, blend);
+    const P = skyPalette(i);
     const [W, H] = landSize(i);
     const c = sampleCanvas(W, H);
     const x = c.getContext("2d");
@@ -5552,6 +5653,7 @@ function drawLandscape(i) {
     const horizon = water ? H * (0.6 + rnd() * 0.1) : H;
     const sky = x.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, P.top);
+    if (P.mid) sky.addColorStop(0.58, P.mid);
     sky.addColorStop(1, P.bottom);
     x.fillStyle = sky;
     x.fillRect(0, 0, W, H);
@@ -5567,8 +5669,8 @@ function drawLandscape(i) {
         x.globalAlpha = 1;
     }
     const sx = W * (0.22 + rnd() * 0.56);
-    const sy = horizon * (0.28 + rnd() * 0.22);
-    const sr = Math.min(W, H) * (0.045 + rnd() * 0.04);
+    const sy = horizon * (P.low ? 0.5 + rnd() * 0.16 : P.high ? 0.1 + rnd() * 0.14 : 0.24 + rnd() * 0.2);
+    const sr = Math.min(W, H) * (P.high ? 0.03 + rnd() * 0.015 : P.moon ? 0.03 + rnd() * 0.02 : 0.045 + rnd() * 0.04);
     if (P.sun && flat) {
         x.fillStyle = P.sun;
         x.beginPath();
@@ -5576,8 +5678,8 @@ function drawLandscape(i) {
         x.fill();
     } else if (P.sun) {
         const glow = x.createRadialGradient(sx, sy, sr * 0.5, sx, sy, Math.max(W, H) * 0.45);
-        glow.addColorStop(0, P.sun + "b0");
-        glow.addColorStop(0.25, P.sun + "40");
+        glow.addColorStop(0, P.sun + (P.moon ? "50" : "b0"));
+        glow.addColorStop(0.25, P.sun + (P.moon ? "14" : "40"));
         glow.addColorStop(1, P.sun + "00");
         x.fillStyle = glow;
         x.fillRect(0, 0, W, H);
@@ -5586,7 +5688,7 @@ function drawLandscape(i) {
         x.arc(sx, sy, sr, 0, Math.PI * 2);
         x.fill();
     }
-    const clouds = flat ? 0 : P.night ? 2 : 3 + Math.floor(rnd() * 5);
+    const clouds = flat ? 0 : Math.round(P.clouds * (0.5 + rnd()));
     for (let k = 0; k < clouds; k++) {
         const cx = rnd() * W;
         const cy = horizon * (0.08 + rnd() * 0.4);
@@ -5596,7 +5698,7 @@ function drawLandscape(i) {
         x.translate(cx, cy);
         x.scale(1, ch / cw);
         const g = x.createRadialGradient(0, 0, 0, 0, 0, cw);
-        const col = P.sun || P.bottom;
+        const col = P.clouds >= 8 ? mixHex(P.mid || P.bottom, "#ffffff", 0.25) : P.sun || P.bottom;
         g.addColorStop(0, col + (P.night ? "30" : "70"));
         g.addColorStop(1, col + "00");
         x.fillStyle = g;
