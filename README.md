@@ -1,33 +1,38 @@
 # Image Wall
 
-Turn a folder of images into polished perspective mockups for portfolios, case studies, blog posts, and social media.
+![Image Wall in dark mode, showing a tilted wall of landscape images with depth blur](images/image-wall.jpg)
 
-Image Wall is a single HTML file. Open it in a browser, drop in a folder of screenshots, photos, or scans, arrange them into a wall, pile, spiral, or arc, tilt the view in 3D, and export a high-resolution image.
+**[Use Image Wall online](https://www.c82.net/imagewall)**, or download [`image-wall.html`](image-wall.html) to use it offline.
+
+Designing a wall of images to showcase their variety used to mean placing every image by hand, skewing the group into perspective, adding shadows, and so on. It took far too long, changes were tedious, and swapping out images often meant starting over.
+
+Image Wall builds these from a folder of images. It lays them out in columns, rows, a grid, a pile, a spiral, or arcs, and the view can be tilted, turned, and zoomed freely. Images can be sorted by name, size, or color and moved individually. Borders, shadows, backgrounds, lighting, focus blur, and grain can all be adjusted before downloading a high-resolution image.
+
+It runs entirely in the browser with no uploads and no tracking, and it works offline. It's free to use for any purpose, including commercial work.
 
 ## Use it
 
-1. Download `image-wall.html`.
-2. Open it in a current version of Chrome, Edge, Firefox, or Safari.
-3. Drop a folder or images into the window, or try one of the sample sets.
+Open [www.c82.net/imagewall](https://www.c82.net/imagewall) in a current version of Chrome, Edge, Firefox, or Safari, then drop in a folder of images or try one of the sample sets.
 
-Nothing is uploaded and nothing is installed. It works offline, and your images never leave your computer. Nothing is tracked: there are no analytics, cookies, or accounts.
+To use it offline, download `image-wall.html` and open it in your browser. Everything is in that one file.
 
 ## Features
 
-- Load hundreds of images at once and keep panning, tilting, and zooming smoothly (drawn with WebGL 2)
-- Layouts: columns, rows, alternating, grid, pile, spiral, and arcs
-- Sort by name, size, or color, including hue, brightness, and similarity maps
-- Move, select, and remove individual images
+- Smooth with hundreds of images
+- Columns, rows, alternating, grid, pile, spiral, and arc layouts
+- Sorting by name, size, and several color methods
+- Spin, tilt, roll, and lens controls
+- Individual image moving and removal
 - Rounded corners, borders, fills, and shadows
-- Solid or gradient backgrounds (linear, radial, and conic) with editable color stops and opacity
-- A movable light, focus blur (radial or depth), and film grain
-- Presets and a Randomize button for quick starting points
-- Export PNG, JPG, or WebP in common aspect ratios, with transparent backgrounds and Display P3 color
-- Save and load settings files
-- Full undo and redo, and your last session is kept in the browser
-- Light, dark, and high-contrast themes that follow your system settings
-- Works with mouse, keyboard, and touch: pinch to zoom, twist to spin, and drag two fingers to tilt; on phones and tablets, saving opens the share sheet so you can save to Photos
-- Six built-in sample sets of 100 images each, all drawn in code
+- Solid and gradient backgrounds
+- Movable light, focus blur, and grain
+- Presets and randomized settings
+- PNG, JPEG, or WebP downloads with optional transparency and Display P3 color
+- Saving and loading settings files
+- Touch support for phones and tablets
+- Undo and redo, with your last session kept in the browser
+- Built-in sample images
+- Light, dark, and high-contrast modes
 
 ## Browser support
 
@@ -39,4 +44,4 @@ Image Wall needs WebGL 2, which is available in current versions of all major br
 
 ## Credits
 
-Created by Nicholas Rougeux, [www.c82.net](https://www.c82.net)
+Created by [Nicholas Rougeux](https://www.c82.net)
