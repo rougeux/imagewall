@@ -294,6 +294,9 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
 .menu .seg button { block-size: 26px; inline-size: auto; justify-content: center; padding-inline: 4px; }
 .menu .seg button:hover { background: var(--control-hover); }
 .menu .seg button.on { background: var(--raised); }
+body:not(.legacy-folder) .folder-note { display: none; }
+#addMenu { max-inline-size: 290px; }
+#addMenu .folder-note { margin: 0 10px 6px; }
 .menu .mnote { color: var(--text-2); font-size: 11px; line-height: 1.35; margin: 6px 4px 0; white-space: normal; }
 
 .menu button {
@@ -952,6 +955,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             </button>
             <div class="menu" id="addMenu">
                 <button data-add="folder">Folder of images&hellip;<span>Ctrl/Cmd+O</span></button>
+                <p class="mnote folder-note">Your browser may ask to &ldquo;upload&rdquo; the folder. That&rsquo;s its standard wording. Nothing is sent anywhere.</p>
                 <button data-add="files">Images&hellip;</button>
                 <hr />
                 <div class="mlabel">Sample sets</div>
@@ -1075,6 +1079,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 <button class="ebtn primary" id="emptyFolder">Choose folder</button>
                 <button class="ebtn" id="emptyFiles">Choose images</button>
             </div>
+            <p class="samples-line folder-note">Your browser may ask to &ldquo;upload&rdquo; a folder. That&rsquo;s its standard wording. Nothing is sent anywhere.</p>
             <p class="samples-line">Or try a sample set: <button class="linkbtn" data-sample="interface">Interface</button>, <button class="linkbtn" data-sample="editorial">Editorial</button>, <button class="linkbtn" data-sample="generative">Generative</button>, <button class="linkbtn" data-sample="cards">Trading cards</button>, <button class="linkbtn" data-sample="landscapes">Landscapes</button>, or <button class="linkbtn" data-sample="stamps">Stamps</button></p>
         </div>
     </div>
@@ -7571,7 +7576,7 @@ window.addEventListener("keydown", (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "o") {
         e.preventDefault();
-        $("#folderInput").click();
+        pickFolder();
         return;
     }
     if (mod && e.key.toLowerCase() === "s") {
@@ -7652,7 +7657,7 @@ $("#addBtn").addEventListener("click", (e) => {
 $$("#addMenu button").forEach((b) => b.addEventListener("click", () => {
     $("#addMenu").classList.remove("show");
     const kind = b.dataset.add;
-    if (kind === "folder") $("#folderInput").click();
+    if (kind === "folder") pickFolder();
     else if (kind === "files") $("#filesInput").click();
     else if (kind.startsWith("sample:")) loadSampleSet(kind.slice(7));
 }));
@@ -7849,7 +7854,7 @@ $("#redoBtn").addEventListener("click", redo);
 $("#removeBtn").addEventListener("click", removeSelected);
 $("#startOver").addEventListener("click", startOver);
 $("#progress .pcancel").addEventListener("click", cancelLoad);
-$("#emptyFolder").addEventListener("click", () => $("#folderInput").click());
+$("#emptyFolder").addEventListener("click", pickFolder);
 $("#emptyFiles").addEventListener("click", () => $("#filesInput").click());
 $$("[data-sample]").forEach((b) => b.addEventListener("click", () => loadSampleSet(b.dataset.sample)));
 
@@ -7868,6 +7873,53 @@ $("#panelBtn").addEventListener("click", togglePanel);
 $("#saveSettings").addEventListener("click", saveSettingsFile);
 $("#loadSettings").addEventListener("click", () => $("#settingsInput").click());
 $("#resetSettings").addEventListener("click", resetSettings);
+
+const modernFolderPicker = typeof window.showDirectoryPicker === "function" && window.self === window.top;
+document.body.classList.toggle("legacy-folder", !modernFolderPicker);
+
+async function collectDirectory(handle, prefix, out) {
+    for await (const [name, entry] of handle.entries()) {
+        if (name.startsWith(".")) continue;
+        const path = prefix + "/" + name;
+        if (entry.kind === "directory") {
+            await collectDirectory(entry, path, out);
+        } else if (IMAGE_EXT.test(name)) {
+            out.push({ name: path, file: await entry.getFile() });
+        } else {
+            const file = await entry.getFile();
+            if (file.type && file.type.startsWith("image/")) out.push({ name: path, file });
+        }
+    }
+    return out;
+}
+
+async function pickFolder() {
+    if (!modernFolderPicker) {
+        $("#folderInput").click();
+        return;
+    }
+    let handle;
+    try {
+        handle = await window.showDirectoryPicker({ id: "image-wall", mode: "read" });
+    } catch (err) {
+        if (err && err.name === "AbortError") return;
+        $("#folderInput").click();
+        return;
+    }
+    let items;
+    try {
+        items = await collectDirectory(handle, handle.name, []);
+    } catch (err) {
+        toast("Couldn't read that folder.");
+        return;
+    }
+    if (!items.length) {
+        toast("No images found in " + handle.name + ".");
+        return;
+    }
+    items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    loadSources(items, handle.name);
+}
 
 $("#folderInput").addEventListener("change", (e) => {
     const files = Array.from(e.target.files);
