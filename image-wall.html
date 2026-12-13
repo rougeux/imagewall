@@ -1058,7 +1058,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt>One finger</dt><dd>Pan with the Pan tool, or use the selected tool</dd>
             <dt>Pinch</dt><dd>Zoom</dd>
             <dt>Twist</dt><dd>Spin the wall with two fingers</dd>
-            <dt>Two-finger drag</dt><dd>Fingers side by side, moved up or down together, tilt the wall. Any other two-finger move pans.</dd>
+            <dt>Two-finger drag</dt><dd>Up or down together tilts the wall. Other two-finger moves pan.</dd>
+            <dt>Three-finger drag</dt><dd>Orbit: sideways spins, up and down tilts</dd>
             <dt>Arrange tool</dt><dd>Tap images to select or deselect, drag an image to move it, drag empty space to box-select, tap empty space to clear.</dd>
             <dt>Fields</dt><dd>Drag sideways to change, or tap to type</dd>
             <dt>Roll</dt><dd>Use the Roll field in the View section</dd>
@@ -4856,9 +4857,20 @@ function drawSpecimen(x, cx, cy, R, rnd, accent, ink = SP.brown, paper = "#f3ecd
     x.lineWidth = 1;
 }
 
+function tame(hex) {
+    const c = hexToHsv(hex);
+    let sat = c.s;
+    let val = c.v;
+    if (sat > 0.6) sat = 0.6 + (sat - 0.6) * 0.3;
+    if (sat > 0.4 && val > 0.84) val = 0.84 + (val - 0.84) * 0.3 - (sat - 0.4) * 0.12;
+    const greenish = c.h > 60 && c.h < 170;
+    if (greenish && sat > 0.45) sat -= 0.06;
+    return hsvToHex(c.h, sat, val);
+}
+
 function palGen(tag, i) {
     const r = mulberry(hashStr("pal:" + tag + ":" + i));
-    const schemes = ["vivid", "pastel", "earth", "neon", "mono", "duo", "primary", "analog", "candy", "muted"];
+    const schemes = ["vivid", "pastel", "earth", "jewel", "mono", "duo", "primary", "analog", "candy", "muted"];
     const scheme = schemes[Math.floor(r() * schemes.length)];
     const h0 = r() * 360;
     const hsv = (h, s, v) => hsvToHex(((h % 360) + 360) % 360, clamp(s, 0, 1), clamp(v, 0, 1));
@@ -4866,7 +4878,7 @@ function palGen(tag, i) {
     let cols = [];
     let bg;
     if (scheme === "vivid") {
-        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 72 + (r() - 0.5) * 20, 0.72 + r() * 0.2, 0.82 + r() * 0.15));
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 72 + (r() - 0.5) * 20, 0.62 + r() * 0.18, 0.78 + r() * 0.14));
         bg = lightBg ? hsv(h0, 0.05, 0.97) : hsv(h0 + 200, 0.45, 0.15);
     } else if (scheme === "pastel") {
         for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 60 + r() * 20, 0.22 + r() * 0.18, 0.93 + r() * 0.07));
@@ -4875,9 +4887,9 @@ function palGen(tag, i) {
         const hs = [20, 35, 48, 95, 140, 10];
         for (let k = 0; k < 5; k++) cols.push(hsv(hs[Math.floor(r() * hs.length)] + (r() - 0.5) * 12, 0.35 + r() * 0.3, 0.42 + r() * 0.4));
         bg = lightBg ? hsv(40, 0.1, 0.94) : hsv(25, 0.4, 0.17);
-    } else if (scheme === "neon") {
-        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 67, 0.85 + r() * 0.15, 1));
-        bg = hsv(h0 + 240, 0.55, 0.08 + r() * 0.06);
+    } else if (scheme === "jewel") {
+        for (let k = 0; k < 5; k++) cols.push(hsv(h0 + k * 67, 0.6 + r() * 0.15, 0.68 + r() * 0.17));
+        bg = lightBg ? hsv(h0 + 30, 0.08, 0.95) : hsv(h0 + 240, 0.45, 0.1 + r() * 0.06);
     } else if (scheme === "mono") {
         const s = 0.45 + r() * 0.4;
         for (let k = 0; k < 5; k++) cols.push(hsv(h0 + (r() - 0.5) * 10, s, 0.25 + k * 0.17));
@@ -4895,7 +4907,7 @@ function palGen(tag, i) {
         bg = lightBg ? hsv(h0 + 180, 0.05, 0.96) : hsv(h0, 0.5, 0.16);
     } else if (scheme === "candy") {
         const hs = [330, 190, 50, 150, 270];
-        for (let k = 0; k < 5; k++) cols.push(hsv(hs[k] + (r() - 0.5) * 20, 0.42 + r() * 0.2, 1));
+        for (let k = 0; k < 5; k++) cols.push(hsv(hs[k] + (r() - 0.5) * 20, 0.36 + r() * 0.16, 0.97));
         bg = lightBg ? "#ffffff" : hsv(h0, 0.22, 1);
     } else {
         const start = Math.floor(r() * 8);
@@ -4906,6 +4918,7 @@ function palGen(tag, i) {
         const j = Math.floor(r() * (k + 1));
         [cols[k], cols[j]] = [cols[j], cols[k]];
     }
+    cols = cols.map(tame);
     const dark = luminance(bg) < 0.35;
     const ink = dark ? mixHex(bg, "#ffffff", 0.88) : mixHex(bg, "#000000", 0.82);
     return { scheme, bg, ink, cols, dark };
@@ -5282,7 +5295,7 @@ function drawCard(i) {
     const rnd = mulberry(hashStr("card" + i));
     const T0 = CARD_TYPES[i % CARD_TYPES.length];
     const hs = i < CARD_TYPES.length ? 0 : hjitter("cdh", i, 45);
-    const T = Object.assign({}, T0, { c1: shiftHue(T0.c1, hs), c2: shiftHue(T0.c2, hs * 0.8) });
+    const T = Object.assign({}, T0, { c1: tame(shiftHue(T0.c1, hs)), c2: tame(shiftHue(T0.c2, hs * 0.8)) });
     const rarity = 1 + ((i * 7) % 5);
     const holo = rarity >= 4;
     const W = 630;
@@ -5528,7 +5541,7 @@ function drawLandscape(i) {
     const blend = PA.night || !PA.sun || PB.night || !PB.sun ? 0 : hpick("lpt", i, 100) / 100 * 0.45;
     const hue = hjitter("lph", i, 14);
     const P = Object.assign({}, PA);
-    ["top", "bottom", "haze", "near"].forEach((k) => { P[k] = shiftHue(mixHex(PA[k], PB[k], blend), hue); });
+    ["top", "bottom", "haze", "near"].forEach((k) => { P[k] = tame(shiftHue(mixHex(PA[k], PB[k], blend), hue)); });
     if (P.sun && PB.sun) P.sun = mixHex(PA.sun, PB.sun, blend);
     const [W, H] = landSize(i);
     const c = sampleCanvas(W, H);
@@ -5901,7 +5914,7 @@ function drawStamp(i) {
     const ink = shiftHue(STAMP_INKS[hpick("sti", i, STAMP_INKS.length)], hjitter("sth", i, 15));
     const C = engraved
         ? { bg: mixHex(paper, ink, 0.1), a: mixHex(paper, ink, 0.42), b: mixHex(paper, ink, 0.2), c: mixHex(paper, ink, 0.68), d: ink }
-        : STAMP_BRIGHT[hpick("stb", i, STAMP_BRIGHT.length)];
+        : Object.fromEntries(Object.entries(STAMP_BRIGHT[hpick("stb", i, STAMP_BRIGHT.length)]).map(([k, v]) => [k, tame(v)]));
     x.fillStyle = paper;
     x.fillRect(0, 0, W, H);
     const m0 = 36;
@@ -8062,6 +8075,13 @@ sheetGrip.addEventListener("pointerdown", (e) => {
 const touches = new Map();
 let pinch = null;
 
+let tri = null;
+
+function centroid() {
+    const pts = [...touches.values()];
+    return { x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length };
+}
+
 function twoFinger() {
     const [a, b] = [...touches.values()];
     return { a, b, d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
@@ -8089,7 +8109,11 @@ canvas.addEventListener("pointerdown", (e) => {
         const t = twoFinger();
         pinch = { start: t, last: t, mode: null, a0: Object.assign({}, t.a), b0: Object.assign({}, t.b) };
         e.stopImmediatePropagation();
-    } else if (touches.size > 2) {
+    } else if (touches.size === 3) {
+        pinch = null;
+        tri = { c: centroid() };
+        e.stopImmediatePropagation();
+    } else if (touches.size > 3) {
         e.stopImmediatePropagation();
     }
 }, true);
@@ -8098,19 +8122,30 @@ canvas.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "touch" || !touches.has(e.pointerId)) return;
     touches.set(e.pointerId, localPoint(e));
     if (touches.size >= 2) e.stopImmediatePropagation();
+    if (touches.size === 3 && tri) {
+        const c = centroid();
+        S.spin = ((S.spin + (c.x - tri.c.x) * 0.3 + 540) % 360) - 180;
+        S.tilt = clamp(S.tilt + (c.y - tri.c.y) * 0.3, -89, 89);
+        tri.c = c;
+        changed();
+        return;
+    }
     if (touches.size !== 2 || !pinch) return;
     const t = twoFinger();
     if (!pinch.mode) {
         const da = { x: t.a.x - pinch.a0.x, y: t.a.y - pinch.a0.y };
         const db = { x: t.b.x - pinch.b0.x, y: t.b.y - pinch.b0.y };
-        const moved = Math.max(Math.hypot(da.x, da.y), Math.hypot(db.x, db.y));
-        if (moved < 10) return;
-        const sideBySide = Math.abs(pinch.start.b.y - pinch.start.a.y) < Math.abs(pinch.start.b.x - pinch.start.a.x) * 0.8;
-        const together = da.y * db.y > 0 && Math.abs(da.y) > Math.abs(da.x) * 1.5 && Math.abs(db.y) > Math.abs(db.x) * 1.5;
-        const steady = Math.abs(t.d - pinch.start.d) < 24 && Math.abs(t.ang - pinch.start.ang) < 0.15;
-        pinch.mode = sideBySide && together && steady ? "tilt" : "free";
-        pinch.last = t;
-        return;
+        const dm = { x: t.m.x - pinch.start.m.x, y: t.m.y - pinch.start.m.y };
+        const squeeze = Math.abs(t.d - pinch.start.d);
+        let dang = t.ang - pinch.start.ang;
+        if (dang > Math.PI) dang -= Math.PI * 2;
+        if (dang < -Math.PI) dang += Math.PI * 2;
+        const twist = Math.abs(dang) * t.d / 2;
+        if (Math.max(Math.hypot(dm.x, dm.y), squeeze, twist) < 14) return;
+        const vertical = Math.abs(dm.y) > Math.abs(dm.x) * 1.2;
+        const together = da.y * db.y > 0;
+        pinch.mode = vertical && together && Math.abs(dm.y) > squeeze * 1.3 && Math.abs(dm.y) > twist * 1.3 ? "tilt" : "free";
+        pinch.last = pinch.start;
     }
     const p = pinch.last;
     if (pinch.mode === "tilt") {
@@ -8133,7 +8168,12 @@ canvas.addEventListener("pointermove", (e) => {
 const endTouch = (e) => {
     if (e.pointerType !== "touch") return;
     touches.delete(e.pointerId);
+    if (touches.size < 3) tri = null;
     if (touches.size < 2) pinch = null;
+    else if (touches.size === 2) {
+        const t = twoFinger();
+        pinch = { start: t, last: t, mode: null, a0: Object.assign({}, t.a), b0: Object.assign({}, t.b) };
+    }
 };
 canvas.addEventListener("pointerup", endTouch, true);
 canvas.addEventListener("pointercancel", endTouch, true);
