@@ -844,6 +844,58 @@ body.picking-point #gl, body.picking-point #gl.t-pan, body.picking-point #gl.t-a
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
 
+#infoPanel {
+    background: var(--surface);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--ring-line);
+    display: none;
+    flex-direction: column;
+    font-size: 12px;
+    inline-size: min(270px, calc(100% - 24px));
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    max-block-size: calc(100% - 96px);
+    position: absolute;
+    z-index: 20;
+}
+
+body.info-open #infoPanel { display: flex; }
+#infoBtn.on { background: var(--control); }
+.info-head { align-items: center; display: flex; justify-content: space-between; padding-block: 8px 4px; padding-inline: 14px 6px; }
+.info-head h2 { font-size: 13px; margin: 0; }
+#infoBody { overflow-y: auto; padding-block: 0 12px; padding-inline: 14px; }
+.info-empty { color: var(--text-2); margin-block: 4px 8px; }
+.info-thumb { align-items: center; background: var(--control); block-size: 150px; border-radius: 8px; display: flex; justify-content: center; margin-block-end: 8px; overflow: hidden; }
+.info-thumb img { max-block-size: 100%; max-inline-size: 100%; }
+.info-name { font-weight: 600; margin-block-end: 6px; overflow-wrap: anywhere; }
+
+.info-list {
+    column-gap: 10px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    margin: 0;
+    row-gap: 4px;
+}
+
+.info-list dt { color: var(--text-2); }
+.info-list dd { align-items: center; display: flex; gap: 6px; margin: 0; overflow-wrap: anywhere; }
+.info-sw { block-size: 12px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ring-line); inline-size: 12px; }
+.info-rows { list-style: none; margin-block: 10px 0; margin-inline: 0; padding: 0; }
+
+.info-rows li {
+    border-radius: 6px;
+    cursor: pointer;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr auto auto;
+    padding-block: 4px;
+    padding-inline: 6px;
+}
+
+.info-rows li:hover { background: var(--control); }
+.info-rows .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info-rows .d, .info-rows .s { color: var(--text-2); font-variant-numeric: tabular-nums; }
+
 #help {
     background: var(--surface);
     border-radius: 12px;
@@ -997,6 +1049,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <p class="mnote">System follows your device settings and updates when they change.</p>
         </div>
     </div>
+    <button class="tb" id="infoBtn" title="Show details for selected images (I)" aria-pressed="false"><svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M5 6h6M5 8.5h6M5 11h3.5" /></svg><span class="lbl">Info</span></button>
     <button class="tb" id="aboutBtn" title="About this tool"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.3v4M8 4.8v.1" /></svg><span class="lbl">About</span></button>
     <button class="tb" id="helpBtn" title="Controls for mouse, keyboard, and touch (?)"><svg viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5" /><path d="M4 6.5h.1M6.5 6.5h.1M9 6.5h.1M11.5 6.5h.1M5 9.5h6" /></svg><span class="lbl">Controls</span></button>
     <button class="tb" id="panelBtn" title="Show or hide the settings panel (\)">
@@ -1005,6 +1058,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
 </header>
 <div id="main">
 <div id="stage">
+    <aside id="infoPanel" aria-label="Image info"><div class="info-head"><h2>Info</h2><button class="tb" id="infoClose" title="Hide info (I)" aria-label="Hide info"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></div><div id="infoBody"></div></aside>
     <canvas id="gl" class="t-pan" role="img" aria-label="Preview of the image wall"></canvas>
     <div id="frame"><span></span></div>
     <div id="focus"><div class="ring"></div><div class="dot"></div></div>
@@ -1122,6 +1176,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt><kbd>P</kbd></dt><dd>Presets</dd>
             <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Delete</kbd></dt><dd>Clear all images and keep settings</dd>
             <dt><kbd>\</kbd></dt><dd>Hide or show the panel</dd>
+            <dt><kbd>I</kbd></dt><dd>Show or hide details for selected images</dd>
             <dt>Packed layout</dt><dd>Tight fills the shape edge to edge. Loose keeps the sizes you pick and can pack by each image&rsquo;s outline. Images follow the sort order out from the fill point; grid sorts keep their two-dimensional arrangement.</dd>
             <dt>Pick point</dt><dd>With Fill from set to Point, click <em>Pick point on canvas</em>, then click where packing should start</dd>
             <dt><kbd>Esc</kbd></dt><dd>Cancel Loose packing in progress, or stop picking a point</dd>
@@ -8525,6 +8580,162 @@ canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 
 const selection = new Set();
+function labToHex(lab) {
+    const fy = (lab[0] + 16) / 116;
+    const fx = fy + lab[1] / 500;
+    const fz = fy - lab[2] / 200;
+    const inv = (t) => (t * t * t > 0.008856 ? t * t * t : (t - 16 / 116) / 7.787);
+    const x = inv(fx) * 0.95047;
+    const y = inv(fy);
+    const z = inv(fz) * 1.08883;
+    const R = 3.2406 * x - 1.5372 * y - 0.4986 * z;
+    const G = -0.9689 * x + 1.8758 * y + 0.0415 * z;
+    const B = 0.0557 * x - 0.204 * y + 1.057 * z;
+    const g = (c) => {
+        const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+        return Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, "0");
+    };
+    return "#" + g(R) + g(G) + g(B);
+}
+
+const INFO_KEY = STORE_KEY + "-info";
+let infoOpen = false;
+try {
+    infoOpen = localStorage.getItem(INFO_KEY) === "1";
+} catch (e) {
+    infoOpen = false;
+}
+const infoThumbs = new Map();
+
+function fmtBytes(n) {
+    if (!n) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+    return (n / 1024 / 1024).toFixed(n < 10485760 ? 2 : 1) + " MB";
+}
+
+function fmtRatio(w, h) {
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    const d = gcd(w, h);
+    const a = w / d;
+    const b = h / d;
+    const r = (w / h).toFixed(2);
+    return a <= 50 && b <= 50 ? a + ":" + b + " (" + r + ")" : r + ":1";
+}
+
+function imgType(img) {
+    if (img.sample) return "Sample";
+    const t = img.file && img.file.type ? img.file.type.replace("image/", "").replace("svg+xml", "svg") : "";
+    const ext = (img.name.match(/\.([a-z0-9]+)$/i) || [])[1] || "";
+    return (t || ext).toUpperCase();
+}
+
+function infoEsc(s) {
+    return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+}
+
+function infoThumb(img, el) {
+    if (infoThumbs.has(img.uid)) {
+        el.src = infoThumbs.get(img.uid);
+        return;
+    }
+    const make = async () => {
+        const c = document.createElement("canvas");
+        const k = 480 / Math.max(img.srcW || 1, img.srcH || 1);
+        c.width = Math.max(1, Math.round((img.srcW || 1) * Math.min(1, k)));
+        c.height = Math.max(1, Math.round((img.srcH || 1) * Math.min(1, k)));
+        const ctx = c.getContext("2d");
+        if (img.draw) {
+            ctx.drawImage(img.draw(), 0, 0, c.width, c.height);
+        } else if (img.file) {
+            const bmp = await decode(img.file);
+            ctx.drawImage(bmp, 0, 0, c.width, c.height);
+            if (bmp.close) bmp.close();
+        }
+        const url = c.toDataURL("image/png");
+        if (infoThumbs.size > 40) infoThumbs.delete(infoThumbs.keys().next().value);
+        infoThumbs.set(img.uid, url);
+        if (el.isConnected) el.src = url;
+    };
+    make().catch(() => {});
+}
+
+function infoBackground(img) {
+    if (!img.shapePx) return "";
+    const sh = shapeOf(img);
+    if (sh.kind === "alpha") return "Transparent";
+    if (sh.kind === "key") return "Plain, " + labToHex(srgbToLab(sh.key[0] * 255, sh.key[1] * 255, sh.key[2] * 255));
+    return "Not plain";
+}
+
+function renderInfo() {
+    document.body.classList.toggle("info-open", infoOpen);
+    $("#infoBtn").classList.toggle("on", infoOpen);
+    $("#infoBtn").setAttribute("aria-pressed", infoOpen ? "true" : "false");
+    if (!infoOpen) return;
+    const body = $("#infoBody");
+    const sel = order.filter((inst) => selection.has(inst));
+    const row = (k, v) => (v === "" || v === undefined ? "" : "<dt>" + k + "</dt><dd>" + v + "</dd>");
+    if (!sel.length) {
+        const total = images.reduce((s, img) => s + (img.size || 0), 0);
+        body.innerHTML = '<p class="info-empty">Select images with the Arrange tool (<kbd>V</kbd>) to see their details.</p>' +
+            (order.length ? '<dl class="info-list">' + row("Images", images.length + (order.length !== images.length ? " (" + order.length + " shown)" : "")) + row("Total size", fmtBytes(total)) + "</dl>" : "");
+        return;
+    }
+    if (sel.length === 1) {
+        const inst = sel[0];
+        const img = inst.img;
+        const c = colorOf(inst);
+        const copies = order.filter((o) => o.img === img).length;
+        const sw = (hex) => '<span class="info-sw" style="background:' + hex + '"></span>' + hex;
+        body.innerHTML = '<div class="info-thumb"><img alt="" /></div>' +
+            '<div class="info-name">' + infoEsc(img.name) + "</div>" +
+            '<dl class="info-list">' +
+            row("Dimensions", img.srcW ? img.srcW + " &times; " + img.srcH + " px" : "Loading") +
+            row("Aspect", img.srcW ? fmtRatio(img.srcW, img.srcH) : "") +
+            row("File size", fmtBytes(img.size)) +
+            row("Type", infoEsc(imgType(img))) +
+            row("Background", infoBackground(img)) +
+            row("Average color", img.color ? sw(labToHex(c.avg)) : "") +
+            row("Accent color", img.color && c.chroma > 4 ? sw(labToHex(c.accent)) : "") +
+            row("Position", (order.indexOf(inst) + 1) + " of " + order.length) +
+            row("Copies", copies > 1 ? copies : "") +
+            "</dl>";
+        infoThumb(img, body.querySelector(".info-thumb img"));
+        return;
+    }
+    const total = new Set(sel.map((i) => i.img)).size;
+    const bytes = [...new Set(sel.map((i) => i.img))].reduce((s, img) => s + (img.size || 0), 0);
+    const px = sel.filter((i) => i.img.srcW).map((i) => i.img.srcW * i.img.srcH);
+    const small = px.length ? sel.reduce((a, b) => (a.img.srcW * a.img.srcH <= b.img.srcW * b.img.srcH ? a : b)) : null;
+    const big = px.length ? sel.reduce((a, b) => (a.img.srcW * a.img.srcH >= b.img.srcW * b.img.srcH ? a : b)) : null;
+    const dim = (i) => (i && i.img.srcW ? i.img.srcW + " &times; " + i.img.srcH : "");
+    body.innerHTML = '<dl class="info-list">' +
+        row("Selected", sel.length + (total !== sel.length ? " (" + total + " unique)" : "")) +
+        row("Total size", fmtBytes(bytes)) +
+        row("Smallest", dim(small)) +
+        row("Largest", dim(big)) +
+        "</dl>" +
+        '<ul class="info-rows">' + sel.slice(0, 500).map((inst, k) => '<li data-k="' + k + '" title="Select only this image"><span class="n">' + infoEsc(inst.img.name.split("/").pop()) + '</span><span class="d">' + dim(inst) + '</span><span class="s">' + fmtBytes(inst.img.size) + "</span></li>").join("") + "</ul>" +
+        (sel.length > 500 ? '<p class="info-empty">Showing the first 500.</p>' : "");
+    body.querySelectorAll(".info-rows li").forEach((li) => li.addEventListener("click", () => {
+        const inst = sel[+li.dataset.k];
+        selection.clear();
+        selection.add(inst);
+        updateSelectionUI();
+    }));
+}
+
+function setInfoOpen(on) {
+    infoOpen = on;
+    try {
+        localStorage.setItem(INFO_KEY, on ? "1" : "0");
+    } catch (e) {
+        infoOpen = on;
+    }
+    renderInfo();
+}
+
 
 function updateSelectionUI() {
     selection.forEach((inst) => {
@@ -8534,6 +8745,7 @@ function updateSelectionUI() {
     btn.hidden = selection.size === 0;
     btn.querySelector("span").innerHTML = '<span class="lbl">Remove </span>' + selection.size;
     btn.setAttribute("aria-label", "Remove " + selection.size + " selected");
+    renderInfo();
     requestRender();
 }
 
@@ -8849,6 +9061,7 @@ window.addEventListener("keydown", (e) => {
     else if (k === "p") $("#presetMenu").classList.toggle("show");
     else if (k === "c") copyPng();
     else if (k === "\\") togglePanel();
+    else if (k === "i") setInfoOpen(!infoOpen);
     else if (e.key === "?") $("#help").classList.toggle("show");
     else if (e.key === "Escape") {
         if (pickingPoint) {
@@ -9092,6 +9305,9 @@ $("#reroll").addEventListener("click", reroll);
 $("#rerollSizes").addEventListener("click", reroll);
 $("#packCancel").addEventListener("click", cancelPacking);
 $("#pickPoint").addEventListener("click", () => setPickingPoint(!pickingPoint));
+$("#infoBtn").addEventListener("click", () => setInfoOpen(!infoOpen));
+$("#infoClose").addEventListener("click", () => setInfoOpen(false));
+renderInfo();
 $("#lightToggle").addEventListener("click", toggleLight);
 $("#viewReset").addEventListener("click", () => {
     S.spin = 0;
@@ -9253,6 +9469,7 @@ function setStats(text) {
 }
 
 function updateStats() {
+    if (infoOpen) renderInfo();
     if (!images.length) {
         setStats("No images");
         return;

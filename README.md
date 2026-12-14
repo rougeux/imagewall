@@ -32,6 +32,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 - Rounded corners, borders, fills, and shadows
 - Multiply and Screen blend modes, color inversion, and grayscale
 - Remove plain backgrounds from images, with adjustable tolerance
+- Info panel for spot-checking selected images: name, dimensions, file size, type, background, and colors
 - Solid and gradient backgrounds
 - Movable light, focus blur, and grain
 - Presets and randomized settings
