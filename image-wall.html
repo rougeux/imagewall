@@ -1117,6 +1117,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f grid-only" data-key="gridH" data-min="0" data-max="4000" data-step="1" data-auto="1" title="Box height. Auto matches the typical image shape. Type 0 or auto to reset."><span>Box H</span><input /></label>
             <div class="seg wide grid-only" data-key="gridFit"></div>
             <label class="f pile-only" data-key="spread" data-min="0.2" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How loosely the images are piled"><span>Spread</span><input /></label>
+            <div class="seg-label wide packed-only">Packing</div>
+            <div class="seg wide packed-only" data-key="packMethod"></div>
             <div class="seg-label wide packed-only">Shape</div>
             <div class="seg wide packed-only" data-key="packShape"></div>
             <label class="f packed-only pack-rect-only" data-key="packRatio" data-min="0.2" data-max="5" data-step="0.01" data-drag="0.005" title="Width divided by height"><span>Ratio</span><input /></label>
@@ -1324,6 +1326,7 @@ const DEFAULTS = {
     packY: 0.5,
     packSize: "uniform",
     packMin: 0.4,
+    packMethod: "tight",
     stacking: "order",
     stackSeed: 1,
     rotation: 0,
@@ -1388,7 +1391,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.0";
 const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1439,6 +1442,10 @@ const SEGMENTS = {
     ] },
     noiseBlend: { items: BLENDS.map((v) => ({ v, label: v === "soft-light" ? "Soft" : BLEND_NAMES[v], title: BLEND_NAMES[v] })) },
     frame: { items: FRAMES.map((v) => ({ v, icon: v === "view" ? ICONS.view : ratioIcon(FRAME_RATIOS[v]), title: v === "view" ? "Whole view" : v })) },
+    packMethod: { items: [
+        { v: "tight", label: "Tight", title: "Images fill the shape edge to edge with even gaps. Sizes follow the Sizes setting loosely." },
+        { v: "loose", label: "Loose", title: "Images keep the sizes you pick and are nestled together, leaving some empty space" }
+    ] },
     packShape: { items: [
         { v: "square", label: "Square", title: "Pack into a square" },
         { v: "rect", label: "Rectangle", title: "Pack into a rectangle. Set its shape with Ratio." },
@@ -2616,12 +2623,199 @@ function tryPack(units, s, gapW, g, seq, o) {
         }
         if (!best) return null;
         packOccupy(run, nx, best[0], best[1], cw, ch);
-        out[i] = { x: (best[0] + cw / 2) * g.cell, y: (best[1] + ch / 2) * g.cellY, w: u.w * s, h: u.h * s };
+        out[i] = { x0: best[0], y0: best[1], cw, ch };
     }
     return out;
 }
 
+function tightSplit(items, side, x, y, W, H, ctx) {
+    const { t, ax, ay } = ctx;
+    const total = items.reduce((s, i) => s + t[i], 0);
+    const dist = (rx, ry, rw, rh) => Math.hypot(Math.max(rx - ax, 0, ax - rx - rw), Math.max(ry - ay, 0, ay - ry - rh));
+    const dA = side ? dist(x, y, W / 2, H) : dist(x, y, W, H / 2);
+    const dB = side ? dist(x + W / 2, y, W / 2, H) : dist(x, y + H / 2, W, H / 2);
+    let a = [];
+    let b = [];
+    if (Math.abs(dA - dB) < 1e-6 * (W + H)) {
+        let sa = 0;
+        let sb = 0;
+        items.forEach((i) => {
+            if (sa <= sb) {
+                a.push(i);
+                sa += t[i];
+            } else {
+                b.push(i);
+                sb += t[i];
+            }
+        });
+    } else {
+        let k = 0;
+        let sum = 0;
+        while (k < items.length - 1 && Math.abs(sum + t[items[k]] - total / 2) <= Math.abs(sum - total / 2)) sum += t[items[k++]];
+        k = Math.min(items.length - 1, Math.max(1, k));
+        const near = items.slice(0, k);
+        const far = items.slice(k);
+        if (dA < dB) {
+            a = near;
+            b = far;
+        } else {
+            a = far;
+            b = near;
+        }
+    }
+    if (!a.length) a.push(b.pop());
+    if (!b.length) b.push(a.pop());
+    return [a, b, a.reduce((s, i) => s + t[i], 0) / total];
+}
+
+function tightNode(items, x, y, W, H, ctx, depth = 0) {
+    const { units, gap } = ctx;
+    if (items.length === 1) {
+        const u = units[items[0]];
+        return { i: items[0], al: u.w / u.h, be: 0, err: 0 };
+    }
+    const sides = depth < ctx.search ? [W >= H, W < H] : [W >= H];
+    let best = null;
+    for (const side of sides) {
+        const [a, b, r] = tightSplit(items, side, x, y, W, H, ctx);
+        const A = side ? tightNode(a, x, y, W * r, H, ctx, depth + 1) : tightNode(a, x, y, W, H * r, ctx, depth + 1);
+        const B = side ? tightNode(b, x + W * r, y, W * (1 - r), H, ctx, depth + 1) : tightNode(b, x, y + H * r, W, H * (1 - r), ctx, depth + 1);
+        let node;
+        if (side) {
+            node = { side, A, B, al: A.al + B.al, be: A.be + B.be + gap };
+        } else {
+            const k = 1 / A.al + 1 / B.al;
+            const c = gap - A.be / A.al - B.be / B.al;
+            node = { side, A, B, al: 1 / k, be: -c / k };
+        }
+        const h = side ? H : (W - node.be) / node.al;
+        const wA = side ? A.al * h + A.be : W;
+        const hA = side ? h : (W - A.be) / A.al;
+        const areaA = Math.max(1e-9, wA * hA);
+        const areaB = Math.max(1e-9, side ? (node.al * h + node.be - wA - gap) * h : W * (h - hA - gap));
+        const skew = Math.abs(Math.log((areaA / areaB) / (r / (1 - r))));
+        const shape = Math.abs(Math.log(((node.al * H + node.be) / H) / (W / H)));
+        node.err = shape + skew * 0.5 + (A.err * a.length + B.err * b.length) / items.length;
+        if (!best || node.err < best.err) best = node;
+    }
+    return best;
+}
+
+function tightPlace(n, x, y, w, h, gap, out) {
+    if (n.i !== undefined) {
+        out[n.i] = { x: x + w / 2, y: y + h / 2, w, h };
+        return;
+    }
+    if (n.side) {
+        const w1 = n.A.al * h + n.A.be;
+        tightPlace(n.A, x, y, w1, h, gap, out);
+        tightPlace(n.B, x + w1 + gap, y, w - w1 - gap, h, gap, out);
+    } else {
+        const h1 = (w - n.A.be) / n.A.al;
+        tightPlace(n.A, x, y, w, h1, gap, out);
+        tightPlace(n.B, x, y + h1 + gap, w, h - h1 - gap, gap, out);
+    }
+}
+
+function tightAnchor(o, W, H) {
+    if (o.from === "corner") return o.shape === "circle" ? [W / 2 - W / 2 * Math.SQRT1_2, H / 2 - H / 2 * Math.SQRT1_2] : [0, 0];
+    if (o.from === "edge") return [W / 2, 0];
+    if (o.from === "point") return [Math.min(1, Math.max(0, o.x)) * W, Math.min(1, Math.max(0, o.y)) * H];
+    return [W / 2, H / 2];
+}
+
+function tightRect(items, W, H, ctx) {
+    let best = null;
+    let aim = W / H;
+    for (let it = 0; it < 6; it++) {
+        const root = tightNode(items, 0, 0, H * aim, H, ctx);
+        const got = (root.al * H + root.be) / H;
+        const err = Math.abs(Math.log(got / (W / H)));
+        if (!best || err < best.err) best = { root, err };
+        if (err < 0.01) break;
+        aim *= (W / H) / got;
+    }
+    const root = best.root;
+    let h = H;
+    let w = root.al * h + root.be;
+    if (w > W) {
+        w = W;
+        h = (W - root.be) / root.al;
+    }
+    const out = [];
+    tightPlace(root, (W - w) / 2, (H - h) / 2, w, h, ctx.gap, out);
+    return out;
+}
+
+function tightCompute(o) {
+    const { units, W, H } = o;
+    const n = units.length;
+    const gap = o.gapW;
+    const t = units.map((u) => u.w * u.h);
+    const [ax, ay] = tightAnchor(o, W, H);
+    const items = units.map((u, i) => i);
+    const ctx = { units, t, ax, ay, gap, search: Math.max(4, Math.min(10, Math.floor(Math.log2(Math.max(2, n))) + 2)) };
+    let out;
+    if (o.shape !== "circle" || n < 4) {
+        out = tightRect(items, W, H, ctx);
+    } else {
+        const R = W / 2;
+        let best = null;
+        for (let k = Math.max(2, Math.round(Math.sqrt(n) * 0.55)) - 1, tries = 0; tries < 4; k++, tries++) {
+            const bh = W / k;
+            const bands = [];
+            for (let j = 0; j < k; j++) {
+                const yc = (j + 0.5) * bh - R;
+                const half = Math.sqrt(Math.max(0, R * R - (Math.abs(yc) + bh * 0.25) ** 2));
+                bands.push({ y: j * bh, w: Math.max(bh * 0.6, half * 2), items: [], fill: 0 });
+            }
+            bands.forEach((b) => {
+                b.x = R - b.w / 2;
+                b.d = Math.hypot(Math.max(b.x - ax, 0, ax - b.x - b.w), Math.max(b.y - ay, 0, ay - b.y - bh));
+                b.cap = b.w * bh;
+            });
+            const capTotal = bands.reduce((s, b) => s + b.cap, 0);
+            const tTotal = t.reduce((s, v) => s + v, 0);
+            const levels = [...new Set(bands.map((b) => Math.round(b.d * 1000)))].sort((p, q) => p - q);
+            items.forEach((i) => {
+                let pick = null;
+                for (const lv of levels) {
+                    const group = bands.filter((b) => Math.round(b.d * 1000) === lv && b.fill < b.cap * tTotal / capTotal * 0.999);
+                    if (group.length) {
+                        pick = group.reduce((p, q) => (q.fill / q.cap < p.fill / p.cap ? q : p));
+                        break;
+                    }
+                }
+                if (!pick) pick = bands.reduce((p, q) => (q.fill / q.cap < p.fill / p.cap ? q : p));
+                pick.items.push(i);
+                pick.fill += t[i];
+            });
+            const used = bands.filter((b) => b.items.length);
+            const placed = [];
+            let yy = 0;
+            used.forEach((b) => {
+                const root = tightNode(b.items, b.x, b.y, b.w, bh, { ...ctx });
+                const h = (b.w - root.be) / root.al;
+                const part = [];
+                tightPlace(root, 0, 0, b.w, h, gap, part);
+                b.items.forEach((i) => placed.push({ i, x: part[i].x - b.w / 2, y: part[i].y + yy, w: part[i].w, h: part[i].h }));
+                yy += h + gap;
+            });
+            const totalH = yy - gap;
+            const err = Math.abs(Math.log(totalH / W));
+            if (!best || err < best.err) best = { err, placed, totalH };
+        }
+        const sc = Math.min(1, W / best.totalH);
+        out = [];
+        best.placed.forEach((p) => {
+            out[p.i] = { x: R + p.x * sc, y: H / 2 + (p.y - best.totalH / 2) * sc, w: p.w * sc, h: p.h * sc };
+        });
+    }
+    return out.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: Math.max(1, p.w), h: Math.max(1, p.h) }));
+}
+
 function packCompute(o) {
+    if (o.method === "tight") return tightCompute(o);
     const { units, W, H, gapW } = o;
     const n = units.length;
     const unitArea = units.reduce((a, u) => a + u.w * u.h, 0);
@@ -2647,10 +2841,12 @@ function packCompute(o) {
             hi = mid;
         }
     }
-    return (best || []).map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: p.w, h: p.h }));
+    if (!best) return [];
+    const placed = best.map((p, i) => ({ x: (p.x0 + p.cw / 2) * g.cell, y: (p.y0 + p.ch / 2) * g.cellY, w: units[i].w * lo, h: units[i].h * lo }));
+    return placed.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: p.w, h: p.h }));
 }
 
-const PACK_CORE = [packGrid, packFits, packOccupy, packSettle, packContact, tryPack, packCompute];
+const PACK_CORE = [packGrid, packFits, packOccupy, packSettle, packContact, tryPack, tightSplit, tightNode, tightPlace, tightAnchor, tightRect, tightCompute, packCompute];
 let packWorker = null;
 let packBusy = false;
 let packQueued = null;
@@ -2688,7 +2884,7 @@ function packWorkerStart() {
 function packLayout(gap) {
     const n = order.length;
     const { W, H } = packShapeDims(n);
-    const job = { pull: 4, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
+    const job = { pull: 4, method: S.packMethod, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
     const key = JSON.stringify(job);
     job.key = key;
     if (packCache.key === key) return packCache.res;
@@ -7380,6 +7576,7 @@ function applySettings(data, fromFile) {
     if (!GRAD_TYPES.includes(next.bgType)) next.bgType = "solid";
     if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
     if (!["square", "rect", "circle"].includes(next.packShape)) next.packShape = "square";
+    if (!["tight", "loose"].includes(next.packMethod)) next.packMethod = "tight";
     if (!["center", "corner", "edge", "point"].includes(next.packFrom)) next.packFrom = "center";
     if (!["uniform", "original", "varied", "order"].includes(next.packSize)) next.packSize = "uniform";
     next.bgStops = normStops(next.bgStops) || DEFAULTS.bgStops;

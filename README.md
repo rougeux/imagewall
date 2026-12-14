@@ -20,7 +20,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 
 - Smooth with hundreds of images
 - Columns, rows, alternating, grid, pile, spiral, arc, and packed layouts
-- Packing into a square, rectangle, or circle, filled from the center, a corner, an edge, or any point, with same, original, varied, or ordered sizes
+- Packing into a square, rectangle, or circle, either tight (edge to edge with even gaps) or loose, filled from the center, a corner, an edge, or any point, with same, original, varied, or ordered sizes
 - Sorting by name, size, and several color methods
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
