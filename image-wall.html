@@ -880,21 +880,24 @@ body.info-open #infoPanel { display: flex; }
 .info-list dt { color: var(--text-2); }
 .info-list dd { align-items: center; display: flex; gap: 6px; margin: 0; overflow-wrap: anywhere; }
 .info-sw { block-size: 12px; border-radius: 3px; box-shadow: 0 0 0 1px var(--ring-line); inline-size: 12px; }
-.info-rows { list-style: none; margin-block: 10px 0; margin-inline: 0; padding: 0; }
+.info-path { color: var(--text-2); line-height: 1.4; margin-block-end: 2px; overflow-wrap: anywhere; }
+.info-path .sep { margin-inline: 3px; opacity: 0.6; }
+.info-path .seg-dir { display: inline-block; max-inline-size: 100%; }
+.info-path .full, .info-path.expanded .short { display: none; }
+.info-path.expanded .full { display: inline; }
 
-.info-rows li {
-    border-radius: 6px;
+.info-more {
+    background: var(--control);
+    border: 0;
+    border-radius: 4px;
+    color: var(--text);
     cursor: pointer;
-    display: grid;
-    gap: 8px;
-    grid-template-columns: 1fr auto auto;
-    padding-block: 4px;
-    padding-inline: 6px;
+    font: inherit;
+    padding-block: 0;
+    padding-inline: 5px;
 }
 
-.info-rows li:hover { background: var(--control); }
-.info-rows .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info-rows .d, .info-rows .s { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.info-more:hover { background: var(--control-hover); }
 
 #help {
     background: var(--surface);
@@ -8660,6 +8663,29 @@ function infoThumb(img, el) {
     make().catch(() => {});
 }
 
+function folderCount(sel) {
+    const dirs = new Set(sel.map((i) => i.img.name.split("/").slice(0, -1).join("/")).filter((d) => d));
+    return dirs.size > 1 ? dirs.size : "";
+}
+
+function infoPath(name) {
+    const parts = name.split("/").filter((p) => p);
+    const file = parts.pop() || name;
+    let crumbs = "";
+    if (parts.length) {
+        const seg = (p) => '<span class="seg-dir">' + infoEsc(p) + "</span>";
+        const sep = '<span class="sep" aria-hidden="true">/</span>';
+        const all = parts.map(seg).join(sep);
+        if (parts.length > 3) {
+            const short = seg(parts[0]) + sep + '<button class="info-more" title="Show the full path">&hellip;</button>' + sep + parts.slice(-2).map(seg).join(sep);
+            crumbs = '<div class="info-path" title="' + infoEsc(parts.join("/")) + '"><span class="short">' + short + '</span><span class="full">' + all + "</span></div>";
+        } else {
+            crumbs = '<div class="info-path" title="' + infoEsc(parts.join("/")) + '">' + all + "</div>";
+        }
+    }
+    return crumbs + '<div class="info-name">' + infoEsc(file) + "</div>";
+}
+
 function infoBackground(img) {
     if (!img.shapePx) return "";
     const sh = shapeOf(img);
@@ -8689,11 +8715,11 @@ function renderInfo() {
         const copies = order.filter((o) => o.img === img).length;
         const sw = (hex) => '<span class="info-sw" style="background:' + hex + '"></span>' + hex;
         body.innerHTML = '<div class="info-thumb"><img alt="" /></div>' +
-            '<div class="info-name">' + infoEsc(img.name) + "</div>" +
+            infoPath(img.name) +
             '<dl class="info-list">' +
             row("Dimensions", img.srcW ? img.srcW + " &times; " + img.srcH + " px" : "Loading") +
             row("Aspect", img.srcW ? fmtRatio(img.srcW, img.srcH) : "") +
-            row("File size", fmtBytes(img.size)) +
+            row("File size", img.size ? fmtBytes(img.size) : "None, " + (img.sample ? "sample image" : "not loaded from a file")) +
             row("Type", infoEsc(imgType(img))) +
             row("Background", infoBackground(img)) +
             row("Average color", img.color ? sw(labToHex(c.avg)) : "") +
@@ -8702,6 +8728,8 @@ function renderInfo() {
             row("Copies", copies > 1 ? copies : "") +
             "</dl>";
         infoThumb(img, body.querySelector(".info-thumb img"));
+        const more = body.querySelector(".info-more");
+        if (more) more.addEventListener("click", () => more.closest(".info-path").classList.add("expanded"));
         return;
     }
     const total = new Set(sel.map((i) => i.img)).size;
@@ -8715,15 +8743,8 @@ function renderInfo() {
         row("Total size", fmtBytes(bytes)) +
         row("Smallest", dim(small)) +
         row("Largest", dim(big)) +
-        "</dl>" +
-        '<ul class="info-rows">' + sel.slice(0, 500).map((inst, k) => '<li data-k="' + k + '" title="Select only this image"><span class="n">' + infoEsc(inst.img.name.split("/").pop()) + '</span><span class="d">' + dim(inst) + '</span><span class="s">' + fmtBytes(inst.img.size) + "</span></li>").join("") + "</ul>" +
-        (sel.length > 500 ? '<p class="info-empty">Showing the first 500.</p>' : "");
-    body.querySelectorAll(".info-rows li").forEach((li) => li.addEventListener("click", () => {
-        const inst = sel[+li.dataset.k];
-        selection.clear();
-        selection.add(inst);
-        updateSelectionUI();
-    }));
+        row("Folders", folderCount(sel)) +
+        "</dl>";
 }
 
 function setInfoOpen(on) {
