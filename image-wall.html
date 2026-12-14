@@ -1058,7 +1058,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 <button class="sorti" data-sort="size-desc"><svg class="mi" viewBox="0 0 34 22" data-icon="size-desc"></svg><span class="mt">File size, largest first</span></button>
                 <hr />
                 <div class="mlabel">Color, in one line</div>
-                <button class="sorti" data-sort="hue"><svg class="mi" viewBox="0 0 34 22" data-icon="hue"></svg><span class="mt">Hue<small>Rainbow order of each image's main accent color. Mostly gray images go last.</small></span></button>
+                <button class="sorti" data-sort="hue"><svg class="mi" viewBox="0 0 34 22" data-icon="hue"></svg><span class="mt">Hue<small>Rainbow order of each image's overall color. Mostly gray images go last, light to dark.</small></span></button>
                 <button class="sorti" data-sort="brightness"><svg class="mi" viewBox="0 0 34 22" data-icon="brightness"></svg><span class="mt">Brightness<small>Lightest to darkest, by average lightness.</small></span></button>
                 <button class="sorti" data-sort="hilbert"><svg class="mi" viewBox="0 0 34 22" data-icon="hilbert"></svg><span class="mt">Hilbert curve<small>Walks a space-filling curve through color space, so similar colors stay together.</small></span></button>
                 <button class="sorti" data-sort="chain"><svg class="mi" viewBox="0 0 34 22" data-icon="chain"></svg><span class="mt">Nearest neighbor<small>Starts with the lightest image and always picks the closest match next.</small></span></button>
@@ -3008,6 +3008,35 @@ function tightCompute(o) {
     } else {
         out = tightCircle(items, W, ctx);
     }
+    const metric = (p) => {
+        const dx = p.x - ax;
+        const dy = p.y - ay;
+        return o.from === "edge" ? Math.abs(dy) + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
+    };
+    const slots = items.map((i) => out[i]).sort((p, q) => metric(p) - metric(q));
+    const used = new Uint8Array(n);
+    let first = 0;
+    const placed = new Array(n);
+    items.forEach((i) => {
+        while (used[first]) first++;
+        const a = units[i].w / units[i].h;
+        let pick = -1;
+        let bestErr = Infinity;
+        for (let k = first, seen = 0; k < n && seen < 4; k++) {
+            if (used[k]) continue;
+            seen++;
+            const err = Math.abs(Math.log((slots[k].w / slots[k].h) / a)) + (k - first) * 0.03;
+            if (err < bestErr) {
+                bestErr = err;
+                pick = k;
+            }
+        }
+        used[pick] = 1;
+        const sl = slots[pick];
+        const w = Math.min(sl.w, sl.h * a);
+        placed[i] = { x: sl.x, y: sl.y, w, h: w / a };
+    });
+    out = placed;
     return out.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: Math.max(1, p.w), h: Math.max(1, p.h) }));
 }
 
@@ -3144,7 +3173,7 @@ function packBusyHide() {
 function packLayout(gap) {
     const n = order.length;
     const { W, H } = packShapeDims(n);
-    const job = { pull: 6, reach: 0.5, method: S.packMethod, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
+    const job = { pull: 12, reach: 0.5, method: S.packMethod, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
     const outline = outlineActive();
     if (outline) {
         job.fit = "outline";
@@ -3403,7 +3432,9 @@ function dist2(a, b) {
 
 function hueKey(inst) {
     const c = colorOf(inst);
-    return c.chroma > 12 ? c.hue : 1000 + (100 - c.avg[0]);
+    if (c.avgChroma === undefined) return c.chroma > 12 ? c.hue : 1000 + (100 - c.avg[0]);
+    if (c.avgChroma > 7) return c.avgHue + (100 - c.avg[0]) * 0.02;
+    return 1000 + (100 - c.avg[0]);
 }
 
 function hilbertIndex3(x, y, z, bits) {
@@ -4742,7 +4773,9 @@ function computeColor(img, tw, th) {
         dom: cents[dom],
         accent: ac,
         chroma: accent >= 0 ? Math.hypot(ac[1], ac[2]) : 0,
-        hue: (Math.atan2(ac[2], ac[1]) * 180 / Math.PI + 360 - 20) % 360
+        hue: (Math.atan2(ac[2], ac[1]) * 180 / Math.PI + 360 - 20) % 360,
+        avgChroma: Math.hypot(avg[1], avg[2]),
+        avgHue: (Math.atan2(avg[2], avg[1]) * 180 / Math.PI + 360 - 20) % 360
     };
 }
 
