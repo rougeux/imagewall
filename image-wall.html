@@ -816,6 +816,7 @@ body:not(.light-enabled) .light-on { display: none; }
 #packCancel svg { block-size: 12px; fill: none; inline-size: 12px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
 
 body.packing #packBusy { opacity: 1; pointer-events: auto; }
+body.picking-point #gl, body.picking-point #gl.t-pan, body.picking-point #gl.t-arrange { cursor: crosshair; }
 
 #progress {
     background: var(--toolbar);
@@ -1120,6 +1121,9 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt><kbd>P</kbd></dt><dd>Presets</dd>
             <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Delete</kbd></dt><dd>Clear all images and keep settings</dd>
             <dt><kbd>\</kbd></dt><dd>Hide or show the panel</dd>
+            <dt>Packed layout</dt><dd>Tight fills the shape edge to edge. Loose keeps the sizes you pick and can pack by each image&rsquo;s outline. Images follow the sort order out from the fill point; grid sorts keep their two-dimensional arrangement.</dd>
+            <dt>Pick point</dt><dd>With Fill from set to Point, click <em>Pick point on canvas</em>, then click where packing should start</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Cancel Loose packing in progress, or stop picking a point</dd>
         </dl>
         <h2 class="h-touch">Touch</h2>
         <dl>
@@ -1176,6 +1180,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg-label wide packed-only">Fill from</div>
             <div class="seg wide packed-only" data-key="packFrom"></div>
             <label class="f packed-only pack-point-only" data-key="packX" data-min="0" data-max="1" data-step="0.001" data-drag="0.003" data-scale="100" data-unit="%" title="Where packing starts, across the shape"><span>Point X</span><input /></label>
+            <button class="btn wide packed-only pack-point-only" id="pickPoint" title="Click or tap the canvas to set where packing starts (Esc to stop)">Pick point on canvas</button>
             <label class="f packed-only pack-point-only" data-key="packY" data-min="0" data-max="1" data-step="0.001" data-drag="0.003" data-scale="100" data-unit="%" title="Where packing starts, down the shape"><span>Point Y</span><input /></label>
             <div class="seg-label wide packed-only">Sizes</div>
             <div class="seg wide packed-only" data-key="packSize"></div>
@@ -2927,7 +2932,7 @@ function tightBands(items, W, H, round, ctx) {
     const tTotal = items.reduce((s, i) => s + t[i], 0);
     let best = null;
     const k0 = Math.max(1, Math.round(Math.sqrt(n * H / W) * 0.5));
-    for (let k = Math.max(1, k0 - 4); k <= k0 + 8; k++) {
+    for (let k = Math.max(1, k0 - 4); k <= k0 + (round ? 14 : 8); k++) {
         const bh = D / k;
         const bands = [];
         const cells = [];
@@ -2943,15 +2948,31 @@ function tightBands(items, W, H, round, ctx) {
             }
         }
         const capTotal = cells.reduce((s, c) => s + c.cap, 0);
-        cells.sort((p, q) => p.d - q.d || p.cx - q.cx);
-        let ci = 0;
-        items.forEach((i, rank) => {
-            let c = cells[Math.min(ci, cells.length - 1)];
-            const want = c.cap * tTotal / capTotal;
-            if (c.fill > 0 && c.fill + t[i] / 2 > want && ci < cells.length - 1) c = cells[++ci];
-            c.fill += t[i];
-            c.band.items.push({ i, tx: c.cx + rank * 1e-6 });
-        });
+        if (ctx.uv) {
+            const byV = items.slice().sort((p, q) => ctx.uv[p][1] - ctx.uv[q][1] || ctx.uv[p][0] - ctx.uv[q][0]);
+            let bi = 0;
+            let fill = 0;
+            byV.forEach((i) => {
+                const b = bands[bi];
+                const want = b.w * bh * tTotal / capTotal;
+                if (fill > 0 && fill + t[i] / 2 > want && bi < bands.length - 1) {
+                    bi++;
+                    fill = 0;
+                }
+                fill += t[i];
+                bands[bi].items.push({ i, tx: ctx.uv[i][0] + i * 1e-9 });
+            });
+        } else {
+            cells.sort((p, q) => p.d - q.d || p.cx - q.cx);
+            let ci = 0;
+            items.forEach((i, rank) => {
+                let c = cells[Math.min(ci, cells.length - 1)];
+                const want = c.cap * tTotal / capTotal;
+                if (c.fill > 0 && c.fill + t[i] / 2 > want && ci < cells.length - 1) c = cells[++ci];
+                c.fill += t[i];
+                c.band.items.push({ i, tx: c.cx + rank * 1e-6 });
+            });
+        }
         const used = bands.filter((b) => b.items.length);
         used.forEach((b) => {
             const list = b.items.sort((p, q) => p.tx - q.tx).map((p) => p.i);
@@ -2977,7 +2998,19 @@ function tightBands(items, W, H, round, ctx) {
         T = gap * (used.length - 1) + used.reduce((s, b) => s + (b.h = Math.max(1, (b.w - b.root.be) / b.root.al)), 0);
         const mean = T / used.length;
         const spread = Math.sqrt(used.reduce((s, b) => s + Math.log(b.h / mean) ** 2, 0) / used.length);
-        const err = Math.abs(Math.log(T / D)) + spread * 0.25;
+        let edge = 0;
+        if (round) {
+            let yy = 0;
+            used.forEach((b) => {
+                for (const y of [yy, yy + b.h]) {
+                    const dy = y / T * D - D / 2;
+                    edge += Math.abs(Math.hypot(b.w / 2, dy) - R) / R;
+                }
+                yy += b.h + gap;
+            });
+            edge /= used.length * 2;
+        }
+        const err = Math.abs(Math.log(T / D)) + spread * 0.25 + edge * 1.5;
         if (!best || err < best.err) best = { err, used, T };
     }
     const out = [];
@@ -3003,7 +3036,7 @@ function tightCompute(o) {
     const t = units.map((u) => u.w * u.h);
     const [ax, ay] = tightAnchor(o, W, H);
     const items = units.map((u, i) => i);
-    const ctx = { units, t, ax, ay, gap, search: Math.max(4, Math.min(10, Math.floor(Math.log2(Math.max(2, n))) + 2)) };
+    const ctx = { units, t, ax, ay, gap, uv: o.uv || null, search: Math.max(4, Math.min(10, Math.floor(Math.log2(Math.max(2, n))) + 2)) };
     ctx.metric = (x, y) => {
         const dx = x - ax;
         const dy = y - ay;
@@ -3031,9 +3064,10 @@ function* packLoose(o) {
         const dy = p.y + H / 2 - ay;
         return o.from === "edge" ? Math.abs(dy) + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
     };
-    const slots = tightCompute(o).slice().sort((p, q) => metric(p) - metric(q));
+    const plan = tightCompute(o);
+    const slots = o.uv ? plan : plan.slice().sort((p, q) => metric(p) - metric(q));
     o.targets = slots.map((p) => ({ x: (p.x + W / 2) / g.cell, y: (p.y + H / 2) / g.cellY }));
-    o.ag = { x: ax / g.cell, y: ay / g.cellY };
+    o.ag = o.uv ? { x: W / 2 / g.cell, y: H / 2 / g.cellY } : { x: ax / g.cell, y: ay / g.cellY };
     o.sFull = sIdeal;
     const seq = units.map((u, i) => i);
     const steps = 11;
@@ -3152,6 +3186,8 @@ function packLayout(gap) {
     const n = order.length;
     const { W, H } = packShapeDims(n);
     const job = { pull: 12, reach: 0.5, method: S.packMethod, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
+    const uv = packUV();
+    if (uv) job.uv = uv;
     const outline = outlineActive();
     if (outline) {
         job.fit = "outline";
@@ -3619,25 +3655,29 @@ function somGroups(list, lanes) {
     return groups;
 }
 
+let packGrid2D = null;
+
 function packOrderFromGroups(groups) {
-    let au = 0.5;
-    let av = 0.5;
-    if (S.packFrom === "corner") {
-        au = 0;
-        av = 0;
-    } else if (S.packFrom === "edge") {
-        av = 0;
-    } else if (S.packFrom === "point") {
-        au = S.packX;
-        av = S.packY;
-    }
     const spots = [];
+    const uv = new Map();
     groups.forEach((g, gi) => g.forEach((inst, j) => {
         const u = (gi + 0.5) / groups.length;
         const v = (j + 0.5) / g.length;
-        spots.push({ inst, d: Math.hypot(u - au, v - av) });
+        uv.set(inst, [u, v]);
+        spots.push({ inst, u, v });
     }));
-    return spots.sort((a, b) => a.d - b.d).map((p) => p.inst);
+    const list = spots.sort((p, q) => p.v - q.v || p.u - q.u).map((p) => p.inst);
+    packGrid2D = { list: list.slice(), uv };
+    return list;
+}
+
+function packUV() {
+    const g = packGrid2D;
+    if (!g || g.list.length !== order.length) return null;
+    for (let i = 0; i < order.length; i++) {
+        if (g.list[i] !== order[i]) return null;
+    }
+    return order.map((inst) => g.uv.get(inst));
 }
 
 function sortBy(kind) {
@@ -8257,6 +8297,42 @@ function localPoint(e) {
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+let pickingPoint = false;
+
+function setPickingPoint(on) {
+    pickingPoint = on;
+    document.body.classList.toggle("picking-point", on);
+    $("#pickPoint").textContent = on ? "Click the canvas\u2026" : "Pick point on canvas";
+}
+
+function packFrameAt(px, py) {
+    const res = packCache.res;
+    if (S.layout !== "packed" || !res || res.length !== order.length) return null;
+    const k = order.findIndex((inst, i) => !inst.free && res[i]);
+    if (k < 0) return null;
+    const hit = raycast(px, py);
+    if (!hit) return null;
+    const { W, H } = packShapeDims(order.length);
+    const sx = hit.x + (res[k].x - order[k].tx);
+    const sy = -(hit.y + (-res[k].y - order[k].ty));
+    return { x: clamp((sx + W / 2) / W, 0, 1), y: clamp((sy + H / 2) / H, 0, 1) };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+    if (!pickingPoint || e.button !== 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const p = localPoint(e);
+    const f = packFrameAt(p.x, p.y);
+    setPickingPoint(false);
+    if (!f) return;
+    S.packX = f.x;
+    S.packY = f.y;
+    set("packFrom", "point");
+    layout();
+    changed();
+}, true);
+
 canvas.addEventListener("pointerdown", (e) => {
     const p = localPoint(e);
     canvas.setPointerCapture(e.pointerId);
@@ -8763,6 +8839,10 @@ window.addEventListener("keydown", (e) => {
     else if (k === "\\") togglePanel();
     else if (e.key === "?") $("#help").classList.toggle("show");
     else if (e.key === "Escape") {
+        if (pickingPoint) {
+            setPickingPoint(false);
+            return;
+        }
         if (packJob) {
             cancelPacking();
             return;
@@ -8999,6 +9079,7 @@ function reroll() {
 $("#reroll").addEventListener("click", reroll);
 $("#rerollSizes").addEventListener("click", reroll);
 $("#packCancel").addEventListener("click", cancelPacking);
+$("#pickPoint").addEventListener("click", () => setPickingPoint(!pickingPoint));
 $("#lightToggle").addEventListener("click", toggleLight);
 $("#viewReset").addEventListener("click", () => {
     S.spin = 0;

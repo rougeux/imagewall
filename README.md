@@ -20,7 +20,12 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 
 - Smooth with hundreds of images
 - Columns, rows, alternating, grid, pile, spiral, arc, and packed layouts
-- Packing into a square, rectangle, or circle, either tight (edge to edge with even gaps) or loose (optionally by each image's outline, using transparency or a plain background), filled from the center, a corner, an edge, or any point, with same, original, varied, or ordered sizes
+- Packing into a square, rectangle, or circle:
+  - Tight packing fills the shape edge to edge with even gaps
+  - Loose packing keeps the sizes you pick and can pack by each image's outline, using transparency or a plain background
+  - Fill from the center, a corner, an edge, or any point you pick on the canvas
+  - Same, original, varied, or ordered sizes
+  - Sorting always wins: color and brightness sorts spread out from the fill point, and grid sorts keep their two-dimensional arrangement
 - Sorting by name, size, and several color methods
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
