@@ -771,21 +771,30 @@ body:not(.light-enabled) .light-on { display: none; }
 #toast button { background: #ffffff; block-size: 32px; border: 0; border-radius: 999px; color: #111111; cursor: pointer; font-weight: 600; margin-inline-start: 10px; padding-inline: 14px; }
 
 #packBusy {
-    background: var(--control);
-    block-size: 4px;
-    border-radius: 2px;
-    inline-size: 140px;
+    background: var(--toolbar);
+    block-size: 10px;
+    border-radius: 5px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--ring-line);
+    inline-size: 160px;
     inset-block-end: calc(100% + 8px);
     inset-inline-start: 50%;
     opacity: 0;
     overflow: hidden;
+    padding: 3px;
     pointer-events: none;
     position: absolute;
     transform: translateX(-50%);
     transition: opacity 0.2s;
 }
 
-#packBar { background: var(--strong); block-size: 100%; inline-size: 0; transition: inline-size 0.2s; }
+#packBar {
+    background: var(--strong);
+    block-size: 100%;
+    border-radius: 2px;
+    inline-size: 0;
+    transition: inline-size 0.2s;
+}
+
 body.packing #packBusy { opacity: 1; }
 
 #progress {
@@ -2476,7 +2485,6 @@ function arcSlots(n, gap) {
 
 let packCache = { key: "", res: null };
 let holdLayout = false;
-let packWanted = "";
 
 function packShapeDims(n) {
     const area = n * (LANE * 0.9) * (LANE * 0.9) * 1.15;
@@ -2601,13 +2609,15 @@ function packContact(run, nx, ny, x0, y0, cw, ch) {
     return c / (2 * (cw + ch));
 }
 
-function tryPack(units, s, gapW, g, seq, o) {
+function* tryPack(units, s, gapW, g, seq, o) {
     const run = g.run.slice();
     const { nx, ny, ax, ay } = g;
     const out = new Array(units.length);
     const reach = Math.max(nx, ny);
     let start = 0;
+    let done = 0;
     for (const i of seq) {
+        if (++done % 8 === 0) yield done / seq.length;
         const u = units[i];
         const cw = Math.max(1, Math.ceil(Math.max(u.w * s * 0.1, u.w * s + gapW) / g.cell));
         const ch = Math.max(1, Math.ceil(Math.max(u.h * s * 0.1, u.h * s + gapW) / g.cellY));
@@ -2860,8 +2870,7 @@ function tightCompute(o) {
     return out.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: Math.max(1, p.w), h: Math.max(1, p.h) }));
 }
 
-function packCompute(o) {
-    if (o.method === "tight") return tightCompute(o);
+function* packLoose(o) {
     const { units, W, H, gapW } = o;
     const n = units.length;
     const unitArea = units.reduce((a, u) => a + u.w * u.h, 0);
@@ -2869,22 +2878,29 @@ function packCompute(o) {
     const sIdeal = Math.sqrt(shapeArea / unitArea);
     const g = packGrid(o, W, H, sIdeal * Math.sqrt(unitArea / n));
     const seq = units.map((u, i) => i);
+    const steps = 11;
+    let pass = 0;
+    const attempt = function* (scale) {
+        const it = tryPack(units, scale, gapW, g, seq, o);
+        let r = it.next();
+        while (!r.done) {
+            yield Math.min(0.99, (pass + r.value) / steps);
+            r = it.next();
+        }
+        pass++;
+        return r.value;
+    };
     let hi = sIdeal;
     let lo = sIdeal * 0.6;
-    const report = (f) => {
-        if (o.report) o.report(f);
-    };
-    let best = tryPack(units, lo, gapW, g, seq, o);
-    report(0.1);
+    let best = yield* attempt(lo);
     while (!best && lo > sIdeal * 0.01) {
         hi = lo;
         lo *= 0.5;
-        best = tryPack(units, lo, gapW, g, seq, o);
+        best = yield* attempt(lo);
     }
     for (let it = 0; it < 9 && best; it++) {
-        report(0.1 + it * 0.1);
         const mid = (lo + hi) / 2;
-        const res = tryPack(units, mid, gapW, g, seq, o);
+        const res = yield* attempt(mid);
         if (res) {
             lo = mid;
             best = res;
@@ -2893,49 +2909,44 @@ function packCompute(o) {
         }
     }
     if (!best) return [];
-    const placed = best.map((p, i) => ({ x: (p.x0 + p.cw / 2) * g.cell, y: (p.y0 + p.ch / 2) * g.cellY, w: units[i].w * lo, h: units[i].h * lo }));
-    return placed.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: p.w, h: p.h }));
+    return best.map((p, i) => ({ x: (p.x0 + p.cw / 2) * g.cell - W / 2, y: (p.y0 + p.ch / 2) * g.cellY - H / 2, w: units[i].w * lo, h: units[i].h * lo }));
 }
 
-const PACK_CORE = [packGrid, packFits, packOccupy, packSettle, packContact, tryPack, tightSplit, tightNode, tightPlace, tightAnchor, tightRect, tightCircle, tightCompute, packCompute];
-let packWorker = null;
-let packBusy = false;
-let packQueued = null;
+let packJob = null;
+const packChannel = new MessageChannel();
 
-function packWorkerStart() {
-    if (packWorker !== null) return packWorker;
-    try {
-        const src = PACK_CORE.map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { const job = e.data; job.report = (f) => postMessage({ key: job.key, progress: f }); postMessage({ key: job.key, res: packCompute(job) }); };";
-        packWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
-        packWorker.onmessage = (e) => {
-            if (e.data.progress !== undefined) {
-                if (e.data.key === packWanted) packBusyShow(e.data.progress);
-                return;
-            }
-            packBusy = false;
-            if (packQueued) {
-                const next = packQueued;
-                packQueued = null;
-                packBusy = true;
-                packWorker.postMessage(next);
-            }
-            if (e.data.key !== packWanted) return;
-            packBusyHide();
-            packCache = { key: e.data.key, res: e.data.res };
-            if (S.layout === "packed") {
-                layout();
-                requestRender();
-            }
-        };
-        packWorker.onerror = () => {
-            packWorker = false;
-            packBusy = false;
-            packBusyHide();
-        };
-    } catch (e) {
-        packWorker = false;
+packChannel.port1.onmessage = () => packStep();
+
+function packStart(job) {
+    packJob = { key: job.key, it: packLoose(job) };
+    packBusyShow(0);
+    packChannel.port2.postMessage(0);
+}
+
+function packStep() {
+    const j = packJob;
+    if (!j) return;
+    if (S.layout !== "packed" || S.packMethod !== "loose") {
+        packJob = null;
+        packBusyHide();
+        return;
     }
-    return packWorker;
+    const t0 = performance.now();
+    let r = j.it.next();
+    while (!r.done && performance.now() - t0 < 8) r = j.it.next();
+    if (packJob !== j) return;
+    if (!r.done) {
+        packBusyShow(r.value);
+        setTimeout(() => packChannel.port2.postMessage(0), 0);
+        return;
+    }
+    packJob = null;
+    packBusyHide();
+    packCache = { key: j.key, res: r.value };
+    if (S.layout === "packed") {
+        layout();
+        requestRender();
+    }
 }
 
 let packBusyTimer = 0;
@@ -2966,23 +2977,13 @@ function packLayout(gap) {
     const key = JSON.stringify(job);
     job.key = key;
     if (packCache.key === key) return packCache.res;
-    packWanted = key;
-    const worker = packWorkerStart();
-    const have = packCache.res && packCache.res.length === n;
-    if (worker && (have || S.packMethod === "loose")) {
-        if (packBusy) {
-            packQueued = job;
-        } else {
-            packBusy = true;
-            worker.postMessage(job);
-        }
-        if (S.packMethod === "loose") {
-            packBusyShow(0);
-            return null;
-        }
-        return packCache.res;
+    if (S.packMethod === "loose") {
+        if (!packJob || packJob.key !== key) packStart(job);
+        return null;
     }
-    packCache = { key, res: packCompute(job) };
+    packJob = null;
+    packBusyHide();
+    packCache = { key, res: tightCompute(job) };
     return packCache.res;
 }
 
