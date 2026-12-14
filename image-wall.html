@@ -2918,15 +2918,16 @@ function tightRect(items, W, H, ctx) {
     return out;
 }
 
-function tightCircle(items, D, ctx) {
-    const { t, ax, ay, gap } = ctx;
+function tightBands(items, W, H, round, ctx) {
+    const { t, gap, metric } = ctx;
     const n = items.length;
-    const R = D / 2;
-    const chord = (yc) => 2 * Math.sqrt(Math.max(0, R * R - (yc - R) * (yc - R)));
+    const D = H;
+    const R = W / 2;
+    const chord = round ? (yc) => 2 * Math.sqrt(Math.max(0, R * R - (yc - R) * (yc - R))) : () => W;
     const tTotal = items.reduce((s, i) => s + t[i], 0);
     let best = null;
-    const k0 = Math.max(2, Math.round(Math.sqrt(n) * 0.5));
-    for (let k = Math.max(2, k0 - 2); k <= k0 + 5; k++) {
+    const k0 = Math.max(1, Math.round(Math.sqrt(n * H / W) * 0.5));
+    for (let k = Math.max(1, k0 - 4); k <= k0 + 8; k++) {
         const bh = D / k;
         const bands = [];
         const cells = [];
@@ -2938,7 +2939,7 @@ function tightCircle(items, D, ctx) {
             const m = Math.max(1, Math.round(w / bh));
             for (let q = 0; q < m; q++) {
                 const cx = band.x + (q + 0.5) * w / m;
-                cells.push({ band, cx, cap: (w / m) * bh, d: Math.hypot(cx - ax, y + bh / 2 - ay), fill: 0 });
+                cells.push({ band, cx, cap: (w / m) * bh, d: metric(cx, y + bh / 2), fill: 0 });
             }
         }
         const capTotal = cells.reduce((s, c) => s + c.cap, 0);
@@ -2968,8 +2969,8 @@ function tightCircle(items, D, ctx) {
             let yy = 0;
             used.forEach((b) => {
                 const yc = (yy + b.h / 2) / T * D;
-                const far = (yc < R ? yy : yy + b.h) / T * D;
-                b.w = Math.max(b.root.be + b.root.al * 4, (chord(yc) + chord(far)) / 2, D * 0.04);
+                const far = (yc < D / 2 ? yy : yy + b.h) / T * D;
+                b.w = Math.max(b.root.be + b.root.al * 4, (chord(yc) + chord(far)) / 2, W * 0.04);
                 yy += b.h + gap;
             });
         }
@@ -2982,12 +2983,13 @@ function tightCircle(items, D, ctx) {
     const out = [];
     const sc = Math.min(1, D / best.T);
     let yy = (D - best.T * sc) / 2;
+    const R2 = W / 2;
     best.used.forEach((b) => {
         const part = [];
         tightPlace(b.root, 0, 0, b.w, b.h, gap, part);
         b.list.forEach((i) => {
             const p = part[i];
-            out[i] = { x: R + (p.x - b.w / 2) * sc, y: yy + p.y * sc, w: p.w * sc, h: p.h * sc };
+            out[i] = { x: R2 + (p.x - b.w / 2) * sc, y: yy + p.y * sc, w: p.w * sc, h: p.h * sc };
         });
         yy += (b.h + gap) * sc;
     });
@@ -3002,41 +3004,17 @@ function tightCompute(o) {
     const [ax, ay] = tightAnchor(o, W, H);
     const items = units.map((u, i) => i);
     const ctx = { units, t, ax, ay, gap, search: Math.max(4, Math.min(10, Math.floor(Math.log2(Math.max(2, n))) + 2)) };
+    ctx.metric = (x, y) => {
+        const dx = x - ax;
+        const dy = y - ay;
+        return o.from === "edge" ? Math.abs(dy) + Math.abs(dx) * 0.05 : Math.hypot(dx, dy);
+    };
     let out;
-    if (o.shape !== "circle" || n < 4) {
+    if (n < 2) {
         out = tightRect(items, W, H, ctx);
     } else {
-        out = tightCircle(items, W, ctx);
+        out = tightBands(items, W, H, o.shape === "circle", ctx);
     }
-    const metric = (p) => {
-        const dx = p.x - ax;
-        const dy = p.y - ay;
-        return o.from === "edge" ? Math.abs(dy) + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
-    };
-    const slots = items.map((i) => out[i]).sort((p, q) => metric(p) - metric(q));
-    const used = new Uint8Array(n);
-    let first = 0;
-    const placed = new Array(n);
-    items.forEach((i) => {
-        while (used[first]) first++;
-        const a = units[i].w / units[i].h;
-        let pick = -1;
-        let bestErr = Infinity;
-        for (let k = first, seen = 0; k < n && seen < 4; k++) {
-            if (used[k]) continue;
-            seen++;
-            const err = Math.abs(Math.log((slots[k].w / slots[k].h) / a)) + (k - first) * 0.03;
-            if (err < bestErr) {
-                bestErr = err;
-                pick = k;
-            }
-        }
-        used[pick] = 1;
-        const sl = slots[pick];
-        const w = Math.min(sl.w, sl.h * a);
-        placed[i] = { x: sl.x, y: sl.y, w, h: w / a };
-    });
-    out = placed;
     return out.map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: Math.max(1, p.w), h: Math.max(1, p.h) }));
 }
 
