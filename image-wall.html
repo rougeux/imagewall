@@ -1172,7 +1172,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt>Scrub fields</dt><dd>Drag a field sideways, or click to type. <kbd>Shift</kbd> is faster, <kbd>Alt</kbd> finer.</dd>
             <dt><kbd>H</kbd> <kbd>V</kbd> <kbd>G</kbd> <kbd>F</kbd></dt><dd>Pan, Arrange, Light, Focus tools</dd>
             <dt>Arrange tool</dt><dd>Click to select, <kbd>Shift</kbd>-click to add, drag empty space to box-select, drag an image to move it. <kbd>Delete</kbd> removes the selection.</dd>
-            <dt><kbd>Shift</kbd>/<kbd>Cmd</kbd>+drag</dt><dd>Box-select to add to the selection with any tool, even starting on an image. The view stays put.</dd>
+            <dt><kbd>Shift</kbd>/<kbd>Cmd</kbd>+drag</dt><dd>Box-select to add to the selection with any tool, even starting on an image. The view stays put. Click empty space or press <kbd>Esc</kbd> to deselect.</dd>
             <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd></dt><dd>Undo (add <kbd>Shift</kbd> to redo)</dd>
             <dt><kbd>L</kbd> <kbd>S</kbd> <kbd>R</kbd></dt><dd>Layout, Shuffle, Randomize</dd>
             <dt><kbd>0</kbd></dt><dd>Fit (<kbd>Shift</kbd>+<kbd>0</kbd> also flattens)</dd>
@@ -8465,7 +8465,7 @@ canvas.addEventListener("pointerdown", (e) => {
         mode = "light";
         setLight(p);
     }
-    drag = { mode, last: p };
+    drag = { mode, last: p, start: p, click: mode === "pan" && e.button === 0 && !spaceDown && e.pointerType !== "touch" };
     if (mode === "pan") canvas.classList.add("grabbing");
 });
 
@@ -8533,6 +8533,10 @@ canvas.addEventListener("pointermove", (e) => {
 });
 
 function endDrag() {
+    if (drag && drag.mode === "pan" && drag.click && selection.size && Math.hypot(drag.last.x - drag.start.x, drag.last.y - drag.start.y) < 4 && !hitTest(drag.start.x, drag.start.y, null)) {
+        selection.clear();
+        updateSelectionUI();
+    }
     if (drag && drag.mode === "modsel") {
         if (drag.hit) {
             if (selection.has(drag.hit)) selection.delete(drag.hit);
