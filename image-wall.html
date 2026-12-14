@@ -770,6 +770,24 @@ body:not(.light-enabled) .light-on { display: none; }
 #toast.action.show { pointer-events: auto; }
 #toast button { background: #ffffff; block-size: 32px; border: 0; border-radius: 999px; color: #111111; cursor: pointer; font-weight: 600; margin-inline-start: 10px; padding-inline: 14px; }
 
+#packBusy {
+    background: var(--control);
+    block-size: 4px;
+    border-radius: 2px;
+    inline-size: 140px;
+    inset-block-end: calc(100% + 8px);
+    inset-inline-start: 50%;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    position: absolute;
+    transform: translateX(-50%);
+    transition: opacity 0.2s;
+}
+
+#packBar { background: var(--strong); block-size: 100%; inline-size: 0; transition: inline-size 0.2s; }
+body.packing #packBusy { opacity: 1; }
+
 #progress {
     background: var(--toolbar);
     border-radius: 12px;
@@ -961,6 +979,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     <div id="focus"><div class="ring"></div><div class="dot"></div></div>
     <div id="lightMark"></div>
     <div id="toolbar">
+        <div id="packBusy" aria-hidden="true"><div id="packBar"></div></div>
         <div class="menuwrap">
             <button class="tb" id="addBtn" title="Add images">
                 <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg><span class="lbl">Add</span>
@@ -2456,6 +2475,7 @@ function arcSlots(n, gap) {
 }
 
 let packCache = { key: "", res: null };
+let holdLayout = false;
 let packWanted = "";
 
 function packShapeDims(n) {
@@ -2851,13 +2871,18 @@ function packCompute(o) {
     const seq = units.map((u, i) => i);
     let hi = sIdeal;
     let lo = sIdeal * 0.6;
+    const report = (f) => {
+        if (o.report) o.report(f);
+    };
     let best = tryPack(units, lo, gapW, g, seq, o);
+    report(0.1);
     while (!best && lo > sIdeal * 0.01) {
         hi = lo;
         lo *= 0.5;
         best = tryPack(units, lo, gapW, g, seq, o);
     }
     for (let it = 0; it < 9 && best; it++) {
+        report(0.1 + it * 0.1);
         const mid = (lo + hi) / 2;
         const res = tryPack(units, mid, gapW, g, seq, o);
         if (res) {
@@ -2880,9 +2905,13 @@ let packQueued = null;
 function packWorkerStart() {
     if (packWorker !== null) return packWorker;
     try {
-        const src = PACK_CORE.map((f) => f.toString()).join("\n") + "\nonmessage = (e) => postMessage({ key: e.data.key, res: packCompute(e.data) });";
+        const src = PACK_CORE.map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { const job = e.data; job.report = (f) => postMessage({ key: job.key, progress: f }); postMessage({ key: job.key, res: packCompute(job) }); };";
         packWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
         packWorker.onmessage = (e) => {
+            if (e.data.progress !== undefined) {
+                if (e.data.key === packWanted) packBusyShow(e.data.progress);
+                return;
+            }
             packBusy = false;
             if (packQueued) {
                 const next = packQueued;
@@ -2891,6 +2920,7 @@ function packWorkerStart() {
                 packWorker.postMessage(next);
             }
             if (e.data.key !== packWanted) return;
+            packBusyHide();
             packCache = { key: e.data.key, res: e.data.res };
             if (S.layout === "packed") {
                 layout();
@@ -2900,11 +2930,33 @@ function packWorkerStart() {
         packWorker.onerror = () => {
             packWorker = false;
             packBusy = false;
+            packBusyHide();
         };
     } catch (e) {
         packWorker = false;
     }
     return packWorker;
+}
+
+let packBusyTimer = 0;
+let packBusyFrac = 0;
+
+function packBusyShow(f) {
+    packBusyFrac = Math.max(packBusyFrac, f);
+    $("#packBar").style.inlineSize = Math.round(packBusyFrac * 100) + "%";
+    if (packBusyTimer || document.body.classList.contains("packing")) return;
+    packBusyTimer = setTimeout(() => {
+        packBusyTimer = 0;
+        document.body.classList.add("packing");
+    }, 150);
+}
+
+function packBusyHide() {
+    clearTimeout(packBusyTimer);
+    packBusyTimer = 0;
+    packBusyFrac = 0;
+    document.body.classList.remove("packing");
+    $("#packBar").style.inlineSize = "0%";
 }
 
 function packLayout(gap) {
@@ -2916,12 +2968,17 @@ function packLayout(gap) {
     if (packCache.key === key) return packCache.res;
     packWanted = key;
     const worker = packWorkerStart();
-    if (worker && packCache.res && packCache.res.length === n) {
+    const have = packCache.res && packCache.res.length === n;
+    if (worker && (have || S.packMethod === "loose")) {
         if (packBusy) {
             packQueued = job;
         } else {
             packBusy = true;
             worker.postMessage(job);
+        }
+        if (S.packMethod === "loose") {
+            packBusyShow(0);
+            return null;
         }
         return packCache.res;
     }
@@ -2952,7 +3009,8 @@ function positionFree(n, gap) {
             const g = Math.sqrt(-2 * Math.log(u));
             x = g * Math.cos(2 * Math.PI * v) * R;
             y = g * Math.sin(2 * Math.PI * v) * R;
-        } else if (packed) {
+        } else if (S.layout === "packed") {
+            if (!packed) return;
             const pk = packed[i];
             inst.tx = pk ? pk.x : 0;
             inst.ty = pk ? -pk.y : 0;
@@ -6952,7 +7010,7 @@ function set(key, value, opts = {}) {
         autoLanes();
         layout();
     } else if (LAYOUT_KEYS.has(key)) {
-        layout();
+        if (!holdLayout) layout();
     }
     if (key === "blurMode" || key === "focusSize" || key === "blurAmount") flashFocus();
     if (key.startsWith("light")) flashLight();
@@ -7000,6 +7058,13 @@ fieldEls.forEach((el) => {
         activeScrub = null;
         if (!scrub) return;
         const wasMoved = scrub.moved;
+        if (scrub.hold) {
+            holdLayout = false;
+            if (wasMoved) {
+                layout();
+                changed();
+            }
+        }
         scrub = null;
         document.body.classList.remove("scrubbing");
         el.classList.remove("active");
@@ -7025,8 +7090,10 @@ fieldEls.forEach((el) => {
             vx: e.clientX,
             vy: e.clientY,
             raw: val(key) || (el.dataset.auto ? autoValue(key) : 0),
-            moved: false
+            moved: false,
+            hold: S.layout === "packed" && LAYOUT_KEYS.has(key)
         };
+        if (scrub.hold) holdLayout = true;
         try {
             el.setPointerCapture(e.pointerId);
         } catch (err) {
