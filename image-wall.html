@@ -447,6 +447,7 @@ body.panel-hidden #panel { display: none; }
 .seg-label { color: var(--text-2); font-size: 11px; margin-block: 2px -2px; }
 .seg-label.spaced { margin-block: 12px 4px; }
 .invert-row { justify-content: space-between; margin-block-start: 10px; }
+.gray-row { justify-content: space-between; margin-block-start: 6px; }
 .swatch.none { background: linear-gradient(to top right, #fff calc(50% - 1px), #e0443e calc(50% - 1px), #e0443e calc(50% + 1px), #fff calc(50% + 1px)) !important; }
 
 .toggle {
@@ -1123,6 +1124,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <div class="seg-label spaced" title="How images mix with the background and with each other. Multiply and Screen have no effect when the background is transparent.">Blend</div>
         <div class="seg" data-key="imageBlend"></div>
         <div class="colorrow wide invert-row" title="Show each image as its negative. Borders and fills are not inverted. Pair with Screen to turn dark line art on white into light lines on a dark background."><span>Invert colors</span><button class="toggle" id="invertToggle"></button></div>
+        <div class="colorrow wide gray-row" title="Show images in black and white. Borders and fills keep their colors."><span>Grayscale</span><button class="toggle" id="grayToggle"></button></div>
     </div>
     <div class="section">
         <h2>Shadow <button class="swatch" data-color="shadowColor" title="Shadow color"></button></h2>
@@ -1316,6 +1318,7 @@ const DEFAULTS = {
     background: "#2b2b2b",
     imageBlend: "normal",
     imageInvert: false,
+    imageGray: false,
     bgType: "solid",
     bgStops: [{ p: 0, c: "#4a5578", a: 1 }, { p: 1, c: "#1c1f29", a: 1 }],
     bgAngle: 180,
@@ -1601,6 +1604,7 @@ uniform float u_alpha;
 uniform float u_sel;
 uniform float u_selW;
 uniform float u_invert;
+uniform float u_gray;
 uniform sampler2D u_tex;
 out vec4 o;
 ${SDF}
@@ -1621,6 +1625,7 @@ void main() {
     }
     uv.y = 1.0 - uv.y;
     vec4 t = texture(u_tex, uv);
+    if (u_gray > 0.5) t.rgb = vec3(dot(t.rgb, vec3(0.299, 0.587, 0.114)));
     if (u_invert > 0.5) t.rgb = t.a - t.rgb;
     vec3 ic = t.rgb + (1.0 - t.a) * u_fill * u_fillOn;
     float ia2 = t.a + (1.0 - t.a) * u_fillOn;
@@ -3221,6 +3226,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     gl.uniform3fv(cu.u_fill, workRgb(S.fillColor));
     gl.uniform1f(cu.u_fillOn, S.fillOn ? 1 : 0);
     gl.uniform1f(cu.u_invert, S.imageInvert ? 1 : 0);
+    gl.uniform1f(cu.u_gray, S.imageGray ? 1 : 0);
     gl.uniform1f(cu.u_pad, opts.pad);
     gl.uniform1i(cu.u_tex, 0);
     const drawCard = (inst) => {
@@ -6319,6 +6325,7 @@ function updateUI() {
     $("#lightToggle").textContent = S.lightOn ? "Turn off" : "Turn on";
     $("#transToggle").textContent = S.exportTransparent ? "On" : "Off";
     $("#invertToggle").textContent = S.imageInvert ? "On" : "Off";
+    $("#grayToggle").textContent = S.imageGray ? "On" : "Off";
     $("#transToggle").disabled = S.exportFormat === "jpeg";
     $("#download").textContent = (useShare ? "Save or share " : "Download ") + FORMAT_INFO[S.exportFormat].label;
     const p3Btn = $('.seg[data-key=colorSpace] button[data-v="p3"]');
@@ -6523,6 +6530,7 @@ fieldEls.forEach((el) => {
 $("#fillToggle").addEventListener("click", () => set("fillOn", !S.fillOn));
 $("#transToggle").addEventListener("click", () => set("exportTransparent", !S.exportTransparent));
 $("#invertToggle").addEventListener("click", () => set("imageInvert", !S.imageInvert));
+$("#grayToggle").addEventListener("click", () => set("imageGray", !S.imageGray));
 
 const PRESETS = [
     "#ffffff", "#f6f6f4", "#eeeae2", "#e4e4e0", "#c8c8c3", "#9a9a95", "#6b6b67", "#3a3a3a", "#2b2b2b", "#000000",
