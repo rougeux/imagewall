@@ -1172,6 +1172,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <dt>Scrub fields</dt><dd>Drag a field sideways, or click to type. <kbd>Shift</kbd> is faster, <kbd>Alt</kbd> finer.</dd>
             <dt><kbd>H</kbd> <kbd>V</kbd> <kbd>G</kbd> <kbd>F</kbd></dt><dd>Pan, Arrange, Light, Focus tools</dd>
             <dt>Arrange tool</dt><dd>Click to select, <kbd>Shift</kbd>-click to add, drag empty space to box-select, drag an image to move it. <kbd>Delete</kbd> removes the selection.</dd>
+            <dt><kbd>Shift</kbd>/<kbd>Cmd</kbd>+drag</dt><dd>Box-select to add to the selection with any tool, even starting on an image. The view stays put.</dd>
             <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd></dt><dd>Undo (add <kbd>Shift</kbd> to redo)</dd>
             <dt><kbd>L</kbd> <kbd>S</kbd> <kbd>R</kbd></dt><dd>Layout, Shuffle, Randomize</dd>
             <dt><kbd>0</kbd></dt><dd>Fit (<kbd>Shift</kbd>+<kbd>0</kbd> also flattens)</dd>
@@ -8407,6 +8408,10 @@ canvas.addEventListener("pointerdown", (e) => {
     const p = localPoint(e);
     canvas.setPointerCapture(e.pointerId);
     let mode = "pan";
+    if (e.button === 0 && !e.altKey && !spaceDown && e.pointerType !== "touch" && (e.shiftKey || e.metaKey || e.ctrlKey) && !["focus", "light"].includes(tool)) {
+        drag = { mode: "modsel", start: p, last: p, hit: hitTest(p.x, p.y, null), base: new Set(selection) };
+        return;
+    }
     if (e.button === 2 || (e.button === 0 && e.altKey)) {
         mode = e.shiftKey ? "roll" : "orbit";
     } else if (e.button === 1 || spaceDown || tool === "pan") {
@@ -8520,11 +8525,24 @@ canvas.addEventListener("pointermove", (e) => {
         requestRender();
     } else if (drag.mode === "marquee") {
         updateMarquee(drag.start, p, drag.base);
+    } else if (drag.mode === "modsel" && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >= 4) {
+        drag.mode = "marquee";
+        updateMarquee(drag.start, p, drag.base);
     }
     drag.last = p;
 });
 
 function endDrag() {
+    if (drag && drag.mode === "modsel") {
+        if (drag.hit) {
+            if (selection.has(drag.hit)) selection.delete(drag.hit);
+            else selection.add(drag.hit);
+            updateSelectionUI();
+        }
+        drag = null;
+        requestRender();
+        return;
+    }
     if (drag && drag.touchTap && !drag.moved) {
         if (selection.has(drag.hit)) selection.delete(drag.hit);
         else selection.add(drag.hit);
