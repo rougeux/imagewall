@@ -613,7 +613,7 @@ body.bg-grad .seg[data-key=bgType] { margin-block-end: 12px; }
 body:not(.layout-grid) .grid-only { display: none; }
 body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layout-packed .cols-only { display: none; }
 body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, body:not(.pack-min) .pack-min-only { display: none; }
-body:not(.pack-varied) .pack-varied-only { display: none; }
+body:not(.pack-varied) .pack-varied-only, body:not(.pack-loose) .pack-loose-only, body:not(.pack-outline) .pack-outline-only { display: none; }
 body:not(.layout-free) .free-only { display: none; }
 body.layout-free .lane-only, body.layout-pile .cols-only, body.layout-spiral .cols-only, body.layout-arcs .cols-only { display: none; }
 body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body:not(.layout-pile) .pile-only, body.layout-pile .not-pile, body.layout-pile .no-pile, body:not(.has-rotation) .rot-only { display: none; }
@@ -1147,6 +1147,9 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f pile-only" data-key="spread" data-min="0.2" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How loosely the images are piled"><span>Spread</span><input /></label>
             <div class="seg-label wide packed-only">Packing</div>
             <div class="seg wide packed-only" data-key="packMethod"></div>
+            <div class="seg-label wide packed-only pack-loose-only">Fit</div>
+            <div class="seg wide packed-only pack-loose-only" data-key="packFit"></div>
+            <label class="f wide packed-only pack-loose-only pack-outline-only" data-key="packTol" data-min="0" data-max="0.5" data-step="0.01" data-drag="0.002" data-scale="100" data-unit="%" title="How different a color can be from the edge color and still count as background. Only used for images without transparency."><span>Background tolerance</span><input /></label>
             <div class="seg-label wide packed-only">Shape</div>
             <div class="seg wide packed-only" data-key="packShape"></div>
             <label class="f packed-only pack-rect-only" data-key="packRatio" data-min="0.2" data-max="5" data-step="0.01" data-drag="0.005" title="Width divided by height"><span>Ratio</span><input /></label>
@@ -1355,6 +1358,8 @@ const DEFAULTS = {
     packSize: "uniform",
     packMin: 0.4,
     packMethod: "tight",
+    packFit: "box",
+    packTol: 0.12,
     stacking: "order",
     stackSeed: 1,
     rotation: 0,
@@ -1419,7 +1424,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.0";
 const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1470,6 +1475,10 @@ const SEGMENTS = {
     ] },
     noiseBlend: { items: BLENDS.map((v) => ({ v, label: v === "soft-light" ? "Soft" : BLEND_NAMES[v], title: BLEND_NAMES[v] })) },
     frame: { items: FRAMES.map((v) => ({ v, icon: v === "view" ? ICONS.view : ratioIcon(FRAME_RATIOS[v]), title: v === "view" ? "Whole view" : v })) },
+    packFit: { items: [
+        { v: "box", label: "Box", title: "Pack each image by its rectangle" },
+        { v: "outline", label: "Outline", title: "Pack each image by its outline. Uses transparency, or removes a plain background color found around the edges." }
+    ] },
     packMethod: { items: [
         { v: "tight", label: "Tight", title: "Images fill the shape edge to edge with even gaps. Sizes follow the Sizes setting loosely." },
         { v: "loose", label: "Loose", title: "Images keep the sizes you pick and are nestled together, leaving some empty space" }
@@ -1689,7 +1698,11 @@ uniform float u_sel;
 uniform float u_selW;
 uniform float u_invert;
 uniform float u_gray;
+uniform float u_keyOn;
+uniform vec3 u_key;
+uniform float u_keyTol;
 uniform sampler2D u_tex;
+uniform sampler2D u_mask;
 out vec4 o;
 ${SDF}
 void main() {
@@ -1709,6 +1722,13 @@ void main() {
     }
     uv.y = 1.0 - uv.y;
     vec4 t = texture(u_tex, uv);
+    if (u_keyOn > 0.5) {
+        float m = texture(u_mask, uv).r;
+        vec3 kc = t.a > 0.0 ? t.rgb / t.a : vec3(0.0);
+        float dk = distance(kc, u_key) / 1.7320508;
+        float tol = max(u_keyTol, 0.01);
+        t *= 1.0 - (1.0 - smoothstep(tol * 0.6, tol, dk)) * smoothstep(0.25, 0.75, m);
+    }
     if (u_gray > 0.5) t.rgb = vec3(dot(t.rgb, vec3(0.299, 0.587, 0.114)));
     if (u_invert > 0.5) t.rgb = t.a - t.rgb;
     vec3 ic = t.rgb + (1.0 - t.a) * u_fill * u_fillOn;
@@ -1804,7 +1824,9 @@ uniform float u_lod;
 uniform vec3 u_color;
 uniform float u_opacity;
 uniform float u_fillOn;
+uniform float u_keyOn;
 uniform sampler2D u_tex;
+uniform sampler2D u_mask;
 out vec4 o;
 ${SDF}
 float erfApprox(float x) {
@@ -1828,7 +1850,9 @@ void main() {
         uv.y = 0.5 + (q.y - 0.5) * u_imgAspect / ia;
     }
     uv.y = 1.0 - uv.y;
-    float ta = max(textureLod(u_tex, uv, u_lod).a, u_fillOn);
+    float ka = textureLod(u_tex, uv, u_lod).a;
+    if (u_keyOn > 0.5) ka *= 1.0 - smoothstep(0.25, 0.75, texture(u_mask, uv).r);
+    float ta = max(ka, u_fillOn);
     if (b > 0.0) {
         float inner = 0.5 - 0.5 * erfApprox(sdRR(v_local, hi, max(r - b, 0.0)) / s);
         ta = max(ta, 1.0 - inner);
@@ -2609,6 +2633,120 @@ function packContact(run, nx, ny, x0, y0, cw, ch) {
     return c / (2 * (cw + ch));
 }
 
+function fpBuild(u, s, gapW, g) {
+    const cw = Math.max(1, Math.ceil(Math.max(u.w * s * 0.1, u.w * s + gapW) / g.cell));
+    const ch = Math.max(1, Math.ceil(Math.max(u.h * s * 0.1, u.h * s + gapW) / g.cellY));
+    if (!u.mask) return { full: true, cw, ch };
+    const { mw, mh, sat } = u.mask;
+    const iw = u.w * s;
+    const ih = u.h * s;
+    const ox = (cw * g.cell - iw) / 2;
+    const oy = (ch * g.cellY - ih) / 2;
+    const pad = Math.max(0, gapW / 2);
+    const solid = new Uint8Array(cw * ch);
+    const rows = [];
+    const W1 = mw + 1;
+    for (let y = 0; y < ch; y++) {
+        const v0 = Math.max(0, (y * g.cellY - pad - oy) / ih);
+        const v1 = Math.min(1, ((y + 1) * g.cellY + pad - oy) / ih);
+        const spans = [];
+        if (v1 > v0) {
+            const py0 = Math.floor(v0 * mh);
+            const py1 = Math.min(mh, Math.max(py0 + 1, Math.ceil(v1 * mh)));
+            let open = -1;
+            for (let x = 0; x <= cw; x++) {
+                let on = false;
+                if (x < cw) {
+                    const u0 = Math.max(0, (x * g.cell - pad - ox) / iw);
+                    const u1 = Math.min(1, ((x + 1) * g.cell + pad - ox) / iw);
+                    if (u1 > u0) {
+                        const px0 = Math.floor(u0 * mw);
+                        const px1 = Math.min(mw, Math.max(px0 + 1, Math.ceil(u1 * mw)));
+                        on = sat[py1 * W1 + px1] - sat[py0 * W1 + px1] - sat[py1 * W1 + px0] + sat[py0 * W1 + px0] > 0;
+                    }
+                }
+                if (on) solid[y * cw + x] = 1;
+                if (on && open < 0) open = x;
+                if (!on && open >= 0) {
+                    spans.push(open, x);
+                    open = -1;
+                }
+            }
+        }
+        rows.push(spans);
+    }
+    return { full: false, cw, ch, solid, rows };
+}
+
+function fpFits(run, nx, x0, y0, fp) {
+    if (fp.full) return packFits(run, nx, x0, y0, fp.cw, fp.ch);
+    for (let r = 0; r < fp.ch; r++) {
+        const sp = fp.rows[r];
+        const row = (y0 + r) * nx + x0;
+        for (let k = 0; k < sp.length; k += 2) {
+            if (run[row + sp[k]] < sp[k + 1] - sp[k]) return false;
+        }
+    }
+    return true;
+}
+
+function fpOccupy(run, nx, x0, y0, fp) {
+    if (fp.full) {
+        packOccupy(run, nx, x0, y0, fp.cw, fp.ch);
+        return;
+    }
+    for (let r = 0; r < fp.ch; r++) {
+        const sp = fp.rows[r];
+        const row = (y0 + r) * nx;
+        for (let k = 0; k < sp.length; k += 2) {
+            run.fill(0, row + x0 + sp[k], row + x0 + sp[k + 1]);
+            for (let x = x0 + sp[k] - 1; x >= 0 && run[row + x]; x--) run[row + x] = run[row + x + 1] + 1;
+        }
+    }
+}
+
+function fpContact(run, nx, ny, x0, y0, fp) {
+    if (fp.full) return packContact(run, nx, ny, x0, y0, fp.cw, fp.ch);
+    const { cw, ch, solid } = fp;
+    let c = 0;
+    let p = 0;
+    for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+            if (!solid[y * cw + x]) continue;
+            const gx = x0 + x;
+            const gy = y0 + y;
+            const nb = [[x - 1, y, gx - 1, gy], [x + 1, y, gx + 1, gy], [x, y - 1, gx, gy - 1], [x, y + 1, gx, gy + 1]];
+            for (const [lx, ly, qx, qy] of nb) {
+                if (lx >= 0 && ly >= 0 && lx < cw && ly < ch && solid[ly * cw + lx]) continue;
+                p++;
+                if (qx < 0 || qy < 0 || qx >= nx || qy >= ny || !run[qy * nx + qx]) c++;
+            }
+        }
+    }
+    return p ? c / p : 0;
+}
+
+function fpSettle(run, g, x0, y0, fp) {
+    const { nx, ny, ax, ay } = g;
+    const { cw, ch } = fp;
+    for (let moved = true, guard = 0; moved && guard < 400; guard++) {
+        moved = false;
+        const ex = ax - (x0 + cw / 2);
+        const ey = ay - (y0 + ch / 2);
+        const dx = Math.abs(ex) >= 1 ? Math.sign(ex) : 0;
+        const dy = Math.abs(ey) >= 1 ? Math.sign(ey) : 0;
+        if (dx && x0 + dx >= 0 && x0 + dx + cw <= nx && fpFits(run, nx, x0 + dx, y0, fp)) {
+            x0 += dx;
+            moved = true;
+        }
+        if (dy && y0 + dy >= 0 && y0 + dy + ch <= ny && fpFits(run, nx, x0, y0 + dy, fp)) {
+            y0 += dy;
+            moved = true;
+        }
+    }
+    return [x0, y0];
+}
+
 function* tryPack(units, s, gapW, g, seq, o) {
     const run = g.run.slice();
     const { nx, ny, ax, ay } = g;
@@ -2618,9 +2756,8 @@ function* tryPack(units, s, gapW, g, seq, o) {
     let done = 0;
     for (const i of seq) {
         if (++done % 8 === 0) yield done / seq.length;
-        const u = units[i];
-        const cw = Math.max(1, Math.ceil(Math.max(u.w * s * 0.1, u.w * s + gapW) / g.cell));
-        const ch = Math.max(1, Math.ceil(Math.max(u.h * s * 0.1, u.h * s + gapW) / g.cellY));
+        const fp = fpBuild(units[i], s, gapW, g);
+        const { cw, ch } = fp;
         if (cw > nx || ch > ny) return null;
         while (start < g.order.length && !run[g.order[start]]) start++;
         let best = null;
@@ -2638,10 +2775,10 @@ function* tryPack(units, s, gapW, g, seq, o) {
             const tries = [[ox, oy], [cx - (cw >> 1), cy - (ch >> 1)], [ox, cy - (ch >> 1)], [cx - (cw >> 1), oy]];
             for (const [tx, ty] of tries) {
                 if (tx < 0 || ty < 0 || tx + cw > nx || ty + ch > ny) continue;
-                if (!packFits(run, nx, tx, ty, cw, ch)) continue;
-                const [x0, y0] = packSettle(run, g, tx, ty, cw, ch);
+                if (!fpFits(run, nx, tx, ty, fp)) continue;
+                const [x0, y0] = fpSettle(run, g, tx, ty, fp);
                 const d = Math.hypot(x0 + cw / 2 - ax, y0 + ch / 2 - ay) / reach;
-                const score = packContact(run, nx, ny, x0, y0, cw, ch) - d * o.pull;
+                const score = fpContact(run, nx, ny, x0, y0, fp) - d * o.pull;
                 if (score > bestScore) {
                     bestScore = score;
                     best = [x0, y0];
@@ -2652,7 +2789,7 @@ function* tryPack(units, s, gapW, g, seq, o) {
             }
         }
         if (!best) return null;
-        packOccupy(run, nx, best[0], best[1], cw, ch);
+        fpOccupy(run, nx, best[0], best[1], fp);
         out[i] = { x0: best[0], y0: best[1], cw, ch };
     }
     return out;
@@ -2873,7 +3010,7 @@ function tightCompute(o) {
 function* packLoose(o) {
     const { units, W, H, gapW } = o;
     const n = units.length;
-    const unitArea = units.reduce((a, u) => a + u.w * u.h, 0);
+    const unitArea = units.reduce((a, u) => a + u.w * u.h * (u.mask ? u.mask.frac : 1), 0);
     const shapeArea = o.shape === "circle" ? Math.PI * W * W / 4 : W * H;
     const sIdeal = Math.sqrt(shapeArea / unitArea);
     const g = packGrid(o, W, H, sIdeal * Math.sqrt(unitArea / n));
@@ -2974,8 +3111,36 @@ function packLayout(gap) {
     const n = order.length;
     const { W, H } = packShapeDims(n);
     const job = { pull: 4, method: S.packMethod, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
+    const outline = outlineActive();
+    if (outline) {
+        job.fit = "outline";
+        job.tol = S.packTol;
+        job.ids = order.map((i) => i.img.uid);
+    }
     const key = JSON.stringify(job);
     job.key = key;
+    if (outline) {
+        order.forEach((inst, i) => {
+            const sh = shapeOf(inst.img);
+            if (sh.kind === "box") return;
+            if (!sh.sat) {
+                const W1 = sh.mw + 1;
+                const sat = new Int32Array(W1 * (sh.mh + 1));
+                let on = 0;
+                for (let y = 0; y < sh.mh; y++) {
+                    let rowSum = 0;
+                    for (let x = 0; x < sh.mw; x++) {
+                        rowSum += sh.solid[y * sh.mw + x];
+                        sat[(y + 1) * W1 + x + 1] = sat[y * W1 + x + 1] + rowSum;
+                    }
+                    on += rowSum;
+                }
+                sh.sat = sat;
+                sh.frac = Math.max(0.05, on / (sh.mw * sh.mh));
+            }
+            job.units[i].mask = sh;
+        });
+    }
     if (packCache.key === key) return packCache.res;
     if (S.packMethod === "loose") {
         if (!packJob || packJob.key !== key) packStart(job);
@@ -3826,7 +3991,33 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         gl.uniform3fv(u.u_color, workRgb(S.shadowColor));
         gl.uniform1f(u.u_fillOn, S.fillOn ? 1 : 0);
         gl.uniform1i(u.u_tex, 0);
+        gl.uniform1i(u.u_mask, 1);
     }
+    const keying = outlineActive();
+    const keyShape = (inst) => {
+        if (!keying) return null;
+        const sh = shapeOf(inst.img);
+        return sh.kind === "key" ? sh : null;
+    };
+    if (!blankMask) {
+        blankMask = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, blankMask);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    let boundMask = null;
+    const bindMask = (sh) => {
+        const t = sh ? sh.tex : blankMask;
+        if (t === boundMask) return;
+        boundMask = t;
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.activeTexture(gl.TEXTURE0);
+    };
+    bindMask(null);
     const drawShadow = (inst) => {
         const u = progShadowTex.u;
         const sigma = S.shadowBlur / 2 + inst.z * 0.6;
@@ -3842,6 +4033,9 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         gl.uniform1f(u.u_sigma, sigma);
         gl.uniform1f(u.u_lod, Math.max(0, Math.log2(Math.max(1, sigma * texPerUnit * 1.5))));
         gl.uniform1f(u.u_opacity, S.shadowOpacity * inst.alpha);
+        const sh = keyShape(inst);
+        bindMask(sh);
+        gl.uniform1f(u.u_keyOn, sh ? 1 : 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
 
@@ -3857,6 +4051,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     gl.uniform1f(cu.u_gray, S.imageGray ? 1 : 0);
     gl.uniform1f(cu.u_pad, opts.pad);
     gl.uniform1i(cu.u_tex, 0);
+    gl.uniform1i(cu.u_mask, 1);
     const drawCard = (inst) => {
         gl.bindTexture(gl.TEXTURE_2D, inst.img.tex);
         gl.uniform3f(cu.u_center, inst.x, inst.y, inst.z);
@@ -3868,6 +4063,13 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         gl.uniform1f(cu.u_sel, sel ? 1 : 0);
         gl.uniform1f(cu.u_selW, opts.pad);
         gl.uniform1f(cu.u_pad, sel ? opts.pad * 2 : opts.pad);
+        const sh = keyShape(inst);
+        bindMask(sh);
+        gl.uniform1f(cu.u_keyOn, sh ? 1 : 0);
+        if (sh) {
+            gl.uniform3fv(cu.u_key, sh.key);
+            gl.uniform1f(cu.u_keyTol, sh.tol);
+        }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
     gl.activeTexture(gl.TEXTURE0);
@@ -4300,6 +4502,7 @@ function upload(img, source, sw, sh, limit) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
     computeColor(img, tw, th);
+    captureShape(img, tw, th);
     uploadCanvas.width = uploadCanvas.height = 1;
 }
 
@@ -4320,6 +4523,126 @@ function srgbToLab(r, g, b) {
     const fy = f(y);
     const fz = f(z);
     return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+let shapeCtxCache = null;
+let blankMask = null;
+
+function captureShape(img, tw, th) {
+    const space = wideColor() ? "display-p3" : "srgb";
+    if (!shapeCtxCache || shapeCtxCache.space !== space) {
+        const c = document.createElement("canvas");
+        let ctx = null;
+        try {
+            ctx = c.getContext("2d", { colorSpace: space, willReadFrequently: true });
+        } catch (e) {
+            ctx = null;
+        }
+        shapeCtxCache = { space, c, ctx: ctx || c.getContext("2d", { willReadFrequently: true }) };
+    }
+    const M = 64;
+    const k = M / Math.max(tw, th);
+    const mw = Math.max(2, Math.round(tw * k));
+    const mh = Math.max(2, Math.round(th * k));
+    const { c, ctx } = shapeCtxCache;
+    c.width = mw;
+    c.height = mh;
+    ctx.clearRect(0, 0, mw, mh);
+    ctx.drawImage(uploadCanvas, 0, 0, tw, th, 0, 0, mw, mh);
+    img.shapePx = ctx.getImageData(0, 0, mw, mh).data;
+    img.shapeW = mw;
+    img.shapeH = mh;
+    if (img.shape && img.shape.tex) gl.deleteTexture(img.shape.tex);
+    img.shape = null;
+}
+
+function shapeOf(img) {
+    const tol = S.packTol;
+    if (img.shape && img.shape.tol === tol) return img.shape;
+    if (img.shape && img.shape.tex) gl.deleteTexture(img.shape.tex);
+    const px = img.shapePx;
+    if (!px) return { kind: "box", tol };
+    const mw = img.shapeW;
+    const mh = img.shapeH;
+    const n = mw * mh;
+    const solid = new Uint8Array(n);
+    let clear = 0;
+    for (let i = 0; i < n; i++) {
+        if (px[i * 4 + 3] < 128) clear++;
+    }
+    let shape;
+    if (clear > n * 0.03) {
+        for (let i = 0; i < n; i++) solid[i] = px[i * 4 + 3] >= 64 ? 1 : 0;
+        shape = { kind: "alpha", tol, mw, mh, solid };
+    } else {
+        const border = [];
+        for (let x = 0; x < mw; x++) border.push(x, (mh - 1) * mw + x);
+        for (let y = 1; y < mh - 1; y++) border.push(y * mw, y * mw + mw - 1);
+        const med = [0, 1, 2].map((ch) => {
+            const v = border.map((i) => px[i * 4 + ch]).sort((a, b) => a - b);
+            return v[v.length >> 1];
+        });
+        const lim = tol * 441.7;
+        const near = (i) => Math.hypot(px[i * 4] - med[0], px[i * 4 + 1] - med[1], px[i * 4 + 2] - med[2]) <= lim;
+        const plain = border.filter(near).length / border.length;
+        const bg = new Uint8Array(n);
+        if (plain >= 0.6) {
+            const stack = border.filter(near);
+            stack.forEach((i) => { bg[i] = 1; });
+            while (stack.length) {
+                const i = stack.pop();
+                const x = i % mw;
+                const y = (i / mw) | 0;
+                const nb = [x > 0 ? i - 1 : -1, x < mw - 1 ? i + 1 : -1, y > 0 ? i - mw : -1, y < mh - 1 ? i + mw : -1];
+                for (const j of nb) {
+                    if (j >= 0 && !bg[j] && near(j)) {
+                        bg[j] = 1;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+        let bgCount = 0;
+        for (let i = 0; i < n; i++) {
+            solid[i] = bg[i] ? 0 : 1;
+            bgCount += bg[i];
+        }
+        if (plain < 0.6 || bgCount < n * 0.03 || bgCount > n * 0.98) {
+            solid.fill(1);
+            shape = { kind: "box", tol, mw, mh, solid };
+        } else {
+            const grown = new Uint8Array(n);
+            for (let y = 0; y < mh; y++) {
+                for (let x = 0; x < mw; x++) {
+                    let v = 0;
+                    for (let dy = -1; dy <= 1 && !v; dy++) {
+                        for (let dx = -1; dx <= 1 && !v; dx++) {
+                            const xx = x + dx;
+                            const yy = y + dy;
+                            if (xx >= 0 && yy >= 0 && xx < mw && yy < mh && bg[yy * mw + xx]) v = 255;
+                        }
+                    }
+                    grown[y * mw + x] = v;
+                }
+            }
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, mw, mh, 0, gl.RED, gl.UNSIGNED_BYTE, grown);
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            shape = { kind: "key", tol, mw, mh, solid, tex, key: med.map((v) => v / 255) };
+        }
+    }
+    img.shape = shape;
+    return shape;
+}
+
+function outlineActive() {
+    return S.layout === "packed" && S.packMethod === "loose" && S.packFit === "outline";
 }
 
 function computeColor(img, tw, th) {
@@ -4669,6 +4992,7 @@ function gcTextures() {
     allImages.forEach((img) => {
         if (keep.has(img)) return;
         if (img.tex) gl.deleteTexture(img.tex);
+        if (img.shape && img.shape.tex) gl.deleteTexture(img.shape.tex);
         img.tex = null;
         allImages.delete(img);
     });
@@ -6968,6 +7292,8 @@ function updateUI() {
     document.body.classList.toggle("pack-point", S.packFrom === "point");
     document.body.classList.toggle("pack-min", S.packSize !== "uniform");
     document.body.classList.toggle("pack-varied", S.packSize === "varied");
+    document.body.classList.toggle("pack-loose", S.packMethod === "loose");
+    document.body.classList.toggle("pack-outline", S.packFit === "outline");
     document.body.classList.toggle("has-rotation", S.rotation > 0);
     document.body.classList.toggle("can-overlap", S.layout === "packed" ? S.gap < 0 : isFreeform() || S.rotation > 0 || S.gap < 0);
     document.body.classList.toggle("bg-grad", S.bgType !== "solid");
@@ -7671,6 +7997,7 @@ function applySettings(data, fromFile) {
     if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
     if (!["square", "rect", "circle"].includes(next.packShape)) next.packShape = "square";
     if (!["tight", "loose"].includes(next.packMethod)) next.packMethod = "tight";
+    if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
     if (!["center", "corner", "edge", "point"].includes(next.packFrom)) next.packFrom = "center";
     if (!["uniform", "original", "varied", "order"].includes(next.packSize)) next.packSize = "uniform";
     next.bgStops = normStops(next.bgStops) || DEFAULTS.bgStops;
@@ -7750,7 +8077,11 @@ canvas.addEventListener("webglcontextrestored", () => {
     screenSet.levels = [];
     applyColorSpace(false);
     const all = Array.from(allImages);
-    all.forEach((img) => { img.tex = null; });
+    blankMask = null;
+    all.forEach((img) => {
+        img.tex = null;
+        img.shape = null;
+    });
     const current = new Set(images);
     all.sort((a, b) => (current.has(b) ? 1 : 0) - (current.has(a) ? 1 : 0));
     reloadTextures(all, "Restoring after a graphics reset").then(() => toast("Graphics restored"));
