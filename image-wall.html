@@ -2449,7 +2449,7 @@ function arcSlots(n, gap) {
 }
 
 let packCache = { key: "", res: null };
-let packTimer = 0;
+let packWanted = "";
 
 function packShapeDims(n) {
     const area = n * (LANE * 0.9) * (LANE * 0.9) * 1.15;
@@ -2485,82 +2485,75 @@ function packUnits() {
     });
 }
 
-function packGrid(W, H, avgSide, fine) {
-    let cell = avgSide / (fine ? 15 : 8);
+function packGrid(o, W, H, avgSide) {
+    let cell = avgSide / 15;
     while ((W / cell) * (H / cell) > 250000) cell *= 1.15;
     const nx = Math.max(8, Math.ceil(W / cell));
     const ny = Math.max(8, Math.ceil(H / cell));
-    const mask = new Uint8Array(nx * ny);
-    if (S.packShape === "circle") {
-        const R = Math.min(nx, ny) / 2;
-        for (let y = 0; y < ny; y++) {
-            for (let x = 0; x < nx; x++) {
-                const dx = x + 0.5 - nx / 2;
-                const dy = y + 0.5 - ny / 2;
-                if (dx * dx + dy * dy > R * R) mask[y * nx + x] = 1;
-            }
+    const run = new Int32Array(nx * ny);
+    const R = Math.min(nx, ny) / 2;
+    for (let y = 0; y < ny; y++) {
+        let r = 0;
+        for (let x = nx - 1; x >= 0; x--) {
+            const dx = x + 0.5 - nx / 2;
+            const dy = y + 0.5 - ny / 2;
+            const out = o.shape === "circle" && dx * dx + dy * dy > R * R;
+            r = out ? 0 : r + 1;
+            run[y * nx + x] = r;
         }
     }
     let ax = nx / 2;
     let ay = ny / 2;
-    if (S.packFrom === "corner") {
-        ax = 0;
-        ay = 0;
-    } else if (S.packFrom === "edge") {
-        ay = 0;
-    } else if (S.packFrom === "point") {
-        ax = clamp(S.packX, 0, 1) * nx;
-        ay = clamp(S.packY, 0, 1) * ny;
-    }
-    if (S.packShape === "circle" && S.packFrom !== "center" && S.packFrom !== "point") {
-        const R = Math.min(nx, ny) / 2;
-        if (S.packFrom === "corner") {
-            ax = nx / 2 - R * Math.SQRT1_2;
-            ay = ny / 2 - R * Math.SQRT1_2;
-        }
+    if (o.from === "corner") {
+        ax = o.shape === "circle" ? nx / 2 - R * Math.SQRT1_2 : 0;
+        ay = o.shape === "circle" ? ny / 2 - R * Math.SQRT1_2 : 0;
+    } else if (o.from === "edge") {
+        ay = o.shape === "circle" ? ny / 2 - R : 0;
+    } else if (o.from === "point") {
+        ax = Math.min(1, Math.max(0, o.x)) * nx;
+        ay = Math.min(1, Math.max(0, o.y)) * ny;
     }
     const idx = [];
     const key = new Float64Array(nx * ny);
-    for (let y = 0; y < ny; y++) {
-        for (let x = 0; x < nx; x++) {
-            const c = y * nx + x;
-            if (mask[c]) continue;
-            const dx = x + 0.5 - ax;
-            const dy = y + 0.5 - ay;
-            key[c] = S.packFrom === "edge" ? Math.abs(dy) * 4 + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
-            idx.push(c);
-        }
+    for (let c = 0; c < nx * ny; c++) {
+        if (!run[c]) continue;
+        const dx = (c % nx) + 0.5 - ax;
+        const dy = ((c / nx) | 0) + 0.5 - ay;
+        key[c] = o.from === "edge" ? Math.abs(dy) * 4 + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
+        idx.push(c);
     }
     idx.sort((a, b) => key[a] - key[b]);
-    return { nx, ny, ax, ay, cell: W / nx, cellY: H / ny, mask, order: Int32Array.from(idx) };
+    return { nx, ny, ax, ay, cell: W / nx, cellY: H / ny, run, order: Int32Array.from(idx) };
 }
 
-function packFits(occ, nx, x0, y0, cw, ch) {
-    const x1 = x0 + cw - 1;
-    const y1 = y0 + ch - 1;
-    if (occ[y0 * nx + x0] || occ[y0 * nx + x1] || occ[y1 * nx + x0] || occ[y1 * nx + x1]) return false;
-    for (let y = y0; y <= y1; y++) {
-        const row = y * nx;
-        for (let x = x0; x <= x1; x++) {
-            if (occ[row + x]) return false;
-        }
+function packFits(run, nx, x0, y0, cw, ch) {
+    for (let y = y0, c = y0 * nx + x0; y < y0 + ch; y++, c += nx) {
+        if (run[c] < cw) return false;
     }
     return true;
 }
 
-function packSettle(occ, g, x0, y0, cw, ch) {
+function packOccupy(run, nx, x0, y0, cw, ch) {
+    for (let y = y0; y < y0 + ch; y++) {
+        const row = y * nx;
+        run.fill(0, row + x0, row + x0 + cw);
+        for (let x = x0 - 1; x >= 0 && run[row + x]; x--) run[row + x] = run[row + x + 1] + 1;
+    }
+}
+
+function packSettle(run, g, x0, y0, cw, ch) {
     const { nx, ny, ax, ay } = g;
-    for (let moved = true, guard = 0; moved && guard < 200; guard++) {
+    for (let moved = true, guard = 0; moved && guard < 400; guard++) {
         moved = false;
         const ex = ax - (x0 + cw / 2);
         const ey = ay - (y0 + ch / 2);
         const dx = Math.abs(ex) >= 1 ? Math.sign(ex) : 0;
         const dy = Math.abs(ey) >= 1 ? Math.sign(ey) : 0;
-        if (dx && x0 + dx >= 0 && x0 + dx + cw <= nx && packFits(occ, nx, x0 + dx, y0, cw, ch)) {
+        if (dx && x0 + dx >= 0 && x0 + dx + cw <= nx && packFits(run, nx, x0 + dx, y0, cw, ch)) {
             x0 += dx;
             moved = true;
         }
-        if (dy && y0 + dy >= 0 && y0 + dy + ch <= ny && packFits(occ, nx, x0, y0 + dy, cw, ch)) {
+        if (dy && y0 + dy >= 0 && y0 + dy + ch <= ny && packFits(run, nx, x0, y0 + dy, cw, ch)) {
             y0 += dy;
             moved = true;
         }
@@ -2568,21 +2561,21 @@ function packSettle(occ, g, x0, y0, cw, ch) {
     return [x0, y0];
 }
 
-function packContact(occ, nx, ny, x0, y0, cw, ch) {
+function packContact(run, nx, ny, x0, y0, cw, ch) {
     let c = 0;
     for (let x = x0; x < x0 + cw; x++) {
-        if (y0 === 0 || occ[(y0 - 1) * nx + x]) c++;
-        if (y0 + ch === ny || occ[(y0 + ch) * nx + x]) c++;
+        if (y0 === 0 || !run[(y0 - 1) * nx + x]) c++;
+        if (y0 + ch === ny || !run[(y0 + ch) * nx + x]) c++;
     }
     for (let y = y0; y < y0 + ch; y++) {
-        if (x0 === 0 || occ[y * nx + x0 - 1]) c++;
-        if (x0 + cw === nx || occ[y * nx + x0 + cw]) c++;
+        if (x0 === 0 || !run[y * nx + x0 - 1]) c++;
+        if (x0 + cw === nx || !run[y * nx + x0 + cw]) c++;
     }
     return c / (2 * (cw + ch));
 }
 
-function tryPack(units, s, gapW, g, seq) {
-    const occ = g.mask.slice();
+function tryPack(units, s, gapW, g, seq, o) {
+    const run = g.run.slice();
     const { nx, ny, ax, ay } = g;
     const out = new Array(units.length);
     const reach = Math.max(nx, ny);
@@ -2592,14 +2585,14 @@ function tryPack(units, s, gapW, g, seq) {
         const cw = Math.max(1, Math.ceil((u.w * s + gapW) / g.cell));
         const ch = Math.max(1, Math.ceil((u.h * s + gapW) / g.cellY));
         if (cw > nx || ch > ny) return null;
-        while (start < g.order.length && occ[g.order[start]]) start++;
+        while (start < g.order.length && !run[g.order[start]]) start++;
         let best = null;
         let bestScore = -Infinity;
         let found = 0;
         let budget = Infinity;
         for (let k = start; k < g.order.length && found < 16 && budget > 0; k++) {
             const c = g.order[k];
-            if (occ[c]) continue;
+            if (!run[c]) continue;
             if (found) budget--;
             const cx = c % nx;
             const cy = (c / nx) | 0;
@@ -2608,10 +2601,10 @@ function tryPack(units, s, gapW, g, seq) {
             const tries = [[ox, oy], [cx - (cw >> 1), cy - (ch >> 1)], [ox, cy - (ch >> 1)], [cx - (cw >> 1), oy]];
             for (const [tx, ty] of tries) {
                 if (tx < 0 || ty < 0 || tx + cw > nx || ty + ch > ny) continue;
-                if (!packFits(occ, nx, tx, ty, cw, ch)) continue;
-                const [x0, y0] = packSettle(occ, g, tx, ty, cw, ch);
+                if (!packFits(run, nx, tx, ty, cw, ch)) continue;
+                const [x0, y0] = packSettle(run, g, tx, ty, cw, ch);
                 const d = Math.hypot(x0 + cw / 2 - ax, y0 + ch / 2 - ay) / reach;
-                const score = packContact(occ, nx, ny, x0, y0, cw, ch) - d * 1.5;
+                const score = packContact(run, nx, ny, x0, y0, cw, ch) - d * o.pull;
                 if (score > bestScore) {
                     bestScore = score;
                     best = [x0, y0];
@@ -2622,32 +2615,31 @@ function tryPack(units, s, gapW, g, seq) {
             }
         }
         if (!best) return null;
-        const [x0, y0] = best;
-        for (let y = y0; y < y0 + ch; y++) occ.fill(1, y * nx + x0, y * nx + x0 + cw);
-        out[i] = { x: (x0 + cw / 2) * g.cell, y: (y0 + ch / 2) * g.cellY, w: u.w * s, h: u.h * s };
+        packOccupy(run, nx, best[0], best[1], cw, ch);
+        out[i] = { x: (best[0] + cw / 2) * g.cell, y: (best[1] + ch / 2) * g.cellY, w: u.w * s, h: u.h * s };
     }
     return out;
 }
 
-function packCompute(units, W, H, gapW, fine) {
+function packCompute(o) {
+    const { units, W, H, gapW } = o;
     const n = units.length;
     const unitArea = units.reduce((a, u) => a + u.w * u.h, 0);
-    const shapeArea = S.packShape === "circle" ? Math.PI * W * W / 4 : W * H;
+    const shapeArea = o.shape === "circle" ? Math.PI * W * W / 4 : W * H;
     const sIdeal = Math.sqrt(shapeArea / unitArea);
-    const g = packGrid(W, H, sIdeal * Math.sqrt(unitArea / n), fine);
+    const g = packGrid(o, W, H, sIdeal * Math.sqrt(unitArea / n));
     const seq = units.map((u, i) => i);
-    if (S.packSize === "varied" || S.packSize === "original") seq.sort((a, b) => units[b].w * units[b].h - units[a].w * units[a].h);
     let hi = sIdeal;
     let lo = sIdeal * 0.6;
-    let best = tryPack(units, lo, gapW, g, seq);
+    let best = tryPack(units, lo, gapW, g, seq, o);
     while (!best && lo > sIdeal * 0.01) {
         hi = lo;
         lo *= 0.5;
-        best = tryPack(units, lo, gapW, g, seq);
+        best = tryPack(units, lo, gapW, g, seq, o);
     }
     for (let it = 0; it < 9 && best; it++) {
         const mid = (lo + hi) / 2;
-        const res = tryPack(units, mid, gapW, g, seq);
+        const res = tryPack(units, mid, gapW, g, seq, o);
         if (res) {
             lo = mid;
             best = res;
@@ -2658,23 +2650,61 @@ function packCompute(units, W, H, gapW, fine) {
     return (best || []).map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: p.w, h: p.h }));
 }
 
+const PACK_CORE = [packGrid, packFits, packOccupy, packSettle, packContact, tryPack, packCompute];
+let packWorker = null;
+let packBusy = false;
+let packQueued = null;
+
+function packWorkerStart() {
+    if (packWorker !== null) return packWorker;
+    try {
+        const src = PACK_CORE.map((f) => f.toString()).join("\n") + "\nonmessage = (e) => postMessage({ key: e.data.key, res: packCompute(e.data) });";
+        packWorker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        packWorker.onmessage = (e) => {
+            packBusy = false;
+            if (packQueued) {
+                const next = packQueued;
+                packQueued = null;
+                packBusy = true;
+                packWorker.postMessage(next);
+            }
+            if (e.data.key !== packWanted) return;
+            packCache = { key: e.data.key, res: e.data.res };
+            if (S.layout === "packed") {
+                layout();
+                requestRender();
+            }
+        };
+        packWorker.onerror = () => {
+            packWorker = false;
+            packBusy = false;
+        };
+    } catch (e) {
+        packWorker = false;
+    }
+    return packWorker;
+}
+
 function packLayout(gap) {
     const n = order.length;
-    const gapW = Math.max(0, gap);
-    const key = [S.packShape, S.packRatio, S.packFrom, S.packX, S.packY, S.packSize, S.packMin, gapW, S.seed, order.map((i) => i.img.uid + ":" + (i.img.aspect || 1).toFixed(4)).join(",")].join("|");
-    if (packCache.key === key && packCache.res) return packCache.res;
     const { W, H } = packShapeDims(n);
-    const units = packUnits();
-    const res = packCompute(units, W, H, gapW, false);
-    packCache = { key, res, coarse: true };
-    clearTimeout(packTimer);
-    packTimer = setTimeout(() => {
-        if (packCache.key !== key || S.layout !== "packed") return;
-        packCache = { key, res: packCompute(units, W, H, gapW, true) };
-        layout();
-        requestRender();
-    }, 160);
-    return res;
+    const job = { pull: 4, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: Math.max(0, gap), W, H, units: packUnits() };
+    const key = JSON.stringify(job);
+    job.key = key;
+    if (packCache.key === key) return packCache.res;
+    packWanted = key;
+    const worker = packWorkerStart();
+    if (worker && packCache.res && packCache.res.length === n) {
+        if (packBusy) {
+            packQueued = job;
+        } else {
+            packBusy = true;
+            worker.postMessage(job);
+        }
+        return packCache.res;
+    }
+    packCache = { key, res: packCompute(job) };
+    return packCache.res;
 }
 
 function positionFree(n, gap) {
@@ -3100,6 +3130,27 @@ function somGroups(list, lanes) {
     return groups;
 }
 
+function packOrderFromGroups(groups) {
+    let au = 0.5;
+    let av = 0.5;
+    if (S.packFrom === "corner") {
+        au = 0;
+        av = 0;
+    } else if (S.packFrom === "edge") {
+        av = 0;
+    } else if (S.packFrom === "point") {
+        au = S.packX;
+        av = S.packY;
+    }
+    const spots = [];
+    groups.forEach((g, gi) => g.forEach((inst, j) => {
+        const u = (gi + 0.5) / groups.length;
+        const v = (j + 0.5) / g.length;
+        spots.push({ inst, d: Math.hypot(u - au, v - av) });
+    }));
+    return spots.sort((a, b) => a.d - b.d).map((p) => p.inst);
+}
+
 function sortBy(kind) {
     if (!order.length || loading) return;
     const list = order.slice();
@@ -3126,7 +3177,12 @@ function sortBy(kind) {
         } else {
             groups = somGroups(list, lanes);
         }
-        applyGroups(groups);
+        if (S.layout === "packed") {
+            order = packOrderFromGroups(groups);
+            layout(true);
+        } else {
+            applyGroups(groups);
+        }
     } else {
         let sorted;
         if (kind === "name") sorted = list.sort(byName);
