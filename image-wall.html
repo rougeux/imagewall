@@ -611,6 +611,9 @@ body.bg-grad .seg[data-key=bgType] { margin-block-end: 12px; }
 .gb-tools .tb { block-size: 26px; inline-size: 26px; justify-content: center; padding: 0; }
 #stopSwatch { block-size: 22px; inline-size: 22px; }
 body:not(.layout-grid) .grid-only { display: none; }
+body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layout-packed .cols-only, body.layout-packed .overlap-only { display: none; }
+body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, body:not(.pack-min) .pack-min-only { display: none; }
+body:not(.pack-varied) .pack-varied-only { display: none; }
 body:not(.layout-free) .free-only { display: none; }
 body.layout-free .lane-only, body.layout-pile .cols-only, body.layout-spiral .cols-only, body.layout-arcs .cols-only { display: none; }
 body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body:not(.layout-pile) .pile-only, body.layout-pile .not-pile, body.layout-pile .no-pile, body:not(.has-rotation) .rot-only { display: none; }
@@ -1114,13 +1117,24 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f grid-only" data-key="gridH" data-min="0" data-max="4000" data-step="1" data-auto="1" title="Box height. Auto matches the typical image shape. Type 0 or auto to reset."><span>Box H</span><input /></label>
             <div class="seg wide grid-only" data-key="gridFit"></div>
             <label class="f pile-only" data-key="spread" data-min="0.2" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How loosely the images are piled"><span>Spread</span><input /></label>
+            <div class="seg-label wide packed-only">Shape</div>
+            <div class="seg wide packed-only" data-key="packShape"></div>
+            <label class="f packed-only pack-rect-only" data-key="packRatio" data-min="0.2" data-max="5" data-step="0.01" data-drag="0.005" title="Width divided by height"><span>Ratio</span><input /></label>
+            <div class="seg-label wide packed-only">Fill from</div>
+            <div class="seg wide packed-only" data-key="packFrom"></div>
+            <label class="f packed-only pack-point-only" data-key="packX" data-min="0" data-max="1" data-step="0.001" data-drag="0.003" data-scale="100" data-unit="%" title="Where packing starts, across the shape"><span>Point X</span><input /></label>
+            <label class="f packed-only pack-point-only" data-key="packY" data-min="0" data-max="1" data-step="0.001" data-drag="0.003" data-scale="100" data-unit="%" title="Where packing starts, down the shape"><span>Point Y</span><input /></label>
+            <div class="seg-label wide packed-only">Sizes</div>
+            <div class="seg wide packed-only" data-key="packSize"></div>
+            <label class="f packed-only pack-min-only" data-key="packMin" data-min="0.05" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How small the smallest image can be, compared with the largest"><span>Smallest</span><input /></label>
             <label class="f arcs-only" data-key="arcAngle" data-min="10" data-max="360" data-step="1" data-drag="0.5" data-unit="&deg;" title="How far each arc sweeps around. 360&deg; makes full rings."><span>Arc angle</span><input /></label>
-            <label class="f" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
+            <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <div class="seg wide lane-only" data-key="laneAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
             <div class="seg wide overlap-only" data-key="stacking"></div>
             <button class="btn wide pile-only" id="reroll" title="New random positions and rotations">Randomize positions</button>
-            <button class="btn wide not-pile rot-only" id="rerollRot" title="New random rotations">Randomize rotations</button>
+            <button class="btn wide packed-only pack-varied-only" id="rerollSizes" title="New random sizes">Randomize sizes</button>
+            <button class="btn wide not-pile not-packed rot-only" id="rerollRot" title="New random rotations">Randomize rotations</button>
         </div>
     </div>
     <div class="section">
@@ -1276,12 +1290,12 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
 
 const LANE = 400;
 const STORE_KEY = "image-wall-settings";
-const LAYOUTS = ["columns", "rows", "alternating", "grid", "pile", "spiral", "arcs"];
+const LAYOUTS = ["columns", "rows", "alternating", "grid", "pile", "spiral", "arcs", "packed"];
 const GRAD_TYPES = ["solid", "linear", "radial", "conic"];
 let gradTex = null;
 let gradKey = "";
-const LAYOUT_NAMES = { columns: "Columns", rows: "Rows", alternating: "Alternating", grid: "Grid", pile: "Pile", spiral: "Spiral", arcs: "Arcs" };
-const FREEFORM = new Set(["pile", "spiral", "arcs"]);
+const LAYOUT_NAMES = { columns: "Columns", rows: "Rows", alternating: "Alternating", grid: "Grid", pile: "Pile", spiral: "Spiral", arcs: "Arcs", packed: "Packed" };
+const FREEFORM = new Set(["pile", "spiral", "arcs", "packed"]);
 const isFreeform = () => FREEFORM.has(S.layout);
 const BLUR_MODES = ["off", "radial", "depth"];
 const BLUR_NAMES = { off: "Off", radial: "Radial", depth: "Depth" };
@@ -1303,6 +1317,13 @@ const DEFAULTS = {
     gridFit: "fill",
     spread: 1,
     arcAngle: 140,
+    packShape: "square",
+    packRatio: 1.6,
+    packFrom: "center",
+    packX: 0.5,
+    packY: 0.5,
+    packSize: "uniform",
+    packMin: 0.4,
     stacking: "order",
     stackSeed: 1,
     rotation: 0,
@@ -1367,7 +1388,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.0";
 const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1377,6 +1398,7 @@ const ICONS = {
     pile: '<rect x="3" y="4" width="8" height="8" rx="1" transform="rotate(-14 7 8)" /><rect x="5" y="4" width="8" height="8" rx="1" transform="rotate(9 9 8)" />',
     spiral: '<path d="M8.6 8.4a.9.9 0 1 1-1.3-.9 2.2 2.2 0 0 1 2.9 1.6 3.4 3.4 0 0 1-3.2 3.8A4.6 4.6 0 0 1 2.6 8 5.8 5.8 0 0 1 8.3 2.2a6.6 6.6 0 0 1 5.6 4" />',
     arcs: '<rect x="1.5" y="8" width="3.5" height="5" rx=".6" transform="rotate(-38 3.2 10.5)" /><rect x="6.2" y="4" width="3.5" height="5" rx=".6" /><rect x="11" y="8" width="3.5" height="5" rx=".6" transform="rotate(38 12.8 10.5)" /><path d="M4.5 14.5a5 5 0 0 1 7 0" />',
+    packed: '<rect x="1.5" y="1.5" width="7" height="7" rx="1" /><rect x="10" y="1.5" width="4.5" height="4" rx="1" /><rect x="10" y="7" width="4.5" height="7.5" rx="1" /><rect x="1.5" y="10" width="3.5" height="4.5" rx="1" /><rect x="6.2" y="10" width="2.3" height="4.5" rx="1" />',
     off: '<circle cx="8" cy="8" r="5.5" /><path d="M4 12 12 4" />',
     radial: '<circle cx="8" cy="8" r="1.5" /><circle cx="8" cy="8" r="4" /><circle cx="8" cy="8" r="6.5" stroke-dasharray="1.6 1.6" />',
     depth: '<path d="M5 3h6l3 10H2z" /><path d="M3.6 8h8.8" stroke-dasharray="1.6 1.4" />',
@@ -1417,6 +1439,23 @@ const SEGMENTS = {
     ] },
     noiseBlend: { items: BLENDS.map((v) => ({ v, label: v === "soft-light" ? "Soft" : BLEND_NAMES[v], title: BLEND_NAMES[v] })) },
     frame: { items: FRAMES.map((v) => ({ v, icon: v === "view" ? ICONS.view : ratioIcon(FRAME_RATIOS[v]), title: v === "view" ? "Whole view" : v })) },
+    packShape: { items: [
+        { v: "square", label: "Square", title: "Pack into a square" },
+        { v: "rect", label: "Rectangle", title: "Pack into a rectangle. Set its shape with Ratio." },
+        { v: "circle", label: "Circle", title: "Pack into a circle" }
+    ] },
+    packFrom: { items: [
+        { v: "center", label: "Center", title: "Fill outward from the center" },
+        { v: "corner", label: "Corner", title: "Fill from the top-left corner" },
+        { v: "edge", label: "Edge", title: "Fill down from the top edge" },
+        { v: "point", label: "Point", title: "Fill outward from a point you choose with Point X and Y" }
+    ] },
+    packSize: { items: [
+        { v: "uniform", label: "Same", title: "Every image gets the same area" },
+        { v: "original", label: "Original", title: "Sizes follow the images' real pixel sizes" },
+        { v: "varied", label: "Varied", title: "Random sizes between Smallest and full size" },
+        { v: "order", label: "By order", title: "First images are largest, shrinking toward Smallest" }
+    ] },
     imageBlend: { items: [
         { v: "normal", label: "Normal", title: "Images cover what is behind them" },
         { v: "multiply", label: "Multiply", title: "Darkens what is behind. White parts of images disappear, which suits images on white backgrounds." },
@@ -2409,8 +2448,238 @@ function arcSlots(n, gap) {
     return slots;
 }
 
+let packCache = { key: "", res: null };
+let packTimer = 0;
+
+function packShapeDims(n) {
+    const area = n * (LANE * 0.9) * (LANE * 0.9) * 1.15;
+    if (S.packShape === "circle") {
+        const d = Math.sqrt(area / Math.PI) * 2;
+        return { W: d, H: d };
+    }
+    const ratio = S.packShape === "rect" ? clamp(S.packRatio, 0.2, 5) : 1;
+    const W = Math.sqrt(area * ratio);
+    return { W, H: area / W };
+}
+
+function packUnits() {
+    const n = order.length;
+    const counts = new Map();
+    const rel = order.map((inst) => Math.sqrt(Math.max(1, (inst.img.srcW || 1000) * (inst.img.srcH || 1000) )));
+    const maxRel = Math.max(...rel);
+    const minF = clamp(S.packMin, 0.05, 1);
+    return order.map((inst, i) => {
+        const dup = counts.get(inst.img) || 0;
+        counts.set(inst.img, dup + 1);
+        const a = inst.img.aspect || 1;
+        let f = 1;
+        if (S.packSize === "varied") {
+            const r = mulberry(hashStr(inst.img.uid + "#pack" + dup) ^ Math.imul(S.seed, 2654435761));
+            f = minF + (1 - minF) * r();
+        } else if (S.packSize === "order") {
+            f = n > 1 ? 1 - (1 - minF) * i / (n - 1) : 1;
+        } else if (S.packSize === "original") {
+            f = Math.max(minF, rel[i] / maxRel);
+        }
+        return { w: Math.sqrt(a) * f, h: f / Math.sqrt(a) };
+    });
+}
+
+function packGrid(W, H, avgSide, fine) {
+    let cell = avgSide / (fine ? 15 : 8);
+    while ((W / cell) * (H / cell) > 250000) cell *= 1.15;
+    const nx = Math.max(8, Math.ceil(W / cell));
+    const ny = Math.max(8, Math.ceil(H / cell));
+    const mask = new Uint8Array(nx * ny);
+    if (S.packShape === "circle") {
+        const R = Math.min(nx, ny) / 2;
+        for (let y = 0; y < ny; y++) {
+            for (let x = 0; x < nx; x++) {
+                const dx = x + 0.5 - nx / 2;
+                const dy = y + 0.5 - ny / 2;
+                if (dx * dx + dy * dy > R * R) mask[y * nx + x] = 1;
+            }
+        }
+    }
+    let ax = nx / 2;
+    let ay = ny / 2;
+    if (S.packFrom === "corner") {
+        ax = 0;
+        ay = 0;
+    } else if (S.packFrom === "edge") {
+        ay = 0;
+    } else if (S.packFrom === "point") {
+        ax = clamp(S.packX, 0, 1) * nx;
+        ay = clamp(S.packY, 0, 1) * ny;
+    }
+    if (S.packShape === "circle" && S.packFrom !== "center" && S.packFrom !== "point") {
+        const R = Math.min(nx, ny) / 2;
+        if (S.packFrom === "corner") {
+            ax = nx / 2 - R * Math.SQRT1_2;
+            ay = ny / 2 - R * Math.SQRT1_2;
+        }
+    }
+    const idx = [];
+    const key = new Float64Array(nx * ny);
+    for (let y = 0; y < ny; y++) {
+        for (let x = 0; x < nx; x++) {
+            const c = y * nx + x;
+            if (mask[c]) continue;
+            const dx = x + 0.5 - ax;
+            const dy = y + 0.5 - ay;
+            key[c] = S.packFrom === "edge" ? Math.abs(dy) * 4 + Math.abs(dx) * 0.05 : dx * dx + dy * dy;
+            idx.push(c);
+        }
+    }
+    idx.sort((a, b) => key[a] - key[b]);
+    return { nx, ny, ax, ay, cell: W / nx, cellY: H / ny, mask, order: Int32Array.from(idx) };
+}
+
+function packFits(occ, nx, x0, y0, cw, ch) {
+    const x1 = x0 + cw - 1;
+    const y1 = y0 + ch - 1;
+    if (occ[y0 * nx + x0] || occ[y0 * nx + x1] || occ[y1 * nx + x0] || occ[y1 * nx + x1]) return false;
+    for (let y = y0; y <= y1; y++) {
+        const row = y * nx;
+        for (let x = x0; x <= x1; x++) {
+            if (occ[row + x]) return false;
+        }
+    }
+    return true;
+}
+
+function packSettle(occ, g, x0, y0, cw, ch) {
+    const { nx, ny, ax, ay } = g;
+    for (let moved = true, guard = 0; moved && guard < 200; guard++) {
+        moved = false;
+        const ex = ax - (x0 + cw / 2);
+        const ey = ay - (y0 + ch / 2);
+        const dx = Math.abs(ex) >= 1 ? Math.sign(ex) : 0;
+        const dy = Math.abs(ey) >= 1 ? Math.sign(ey) : 0;
+        if (dx && x0 + dx >= 0 && x0 + dx + cw <= nx && packFits(occ, nx, x0 + dx, y0, cw, ch)) {
+            x0 += dx;
+            moved = true;
+        }
+        if (dy && y0 + dy >= 0 && y0 + dy + ch <= ny && packFits(occ, nx, x0, y0 + dy, cw, ch)) {
+            y0 += dy;
+            moved = true;
+        }
+    }
+    return [x0, y0];
+}
+
+function packContact(occ, nx, ny, x0, y0, cw, ch) {
+    let c = 0;
+    for (let x = x0; x < x0 + cw; x++) {
+        if (y0 === 0 || occ[(y0 - 1) * nx + x]) c++;
+        if (y0 + ch === ny || occ[(y0 + ch) * nx + x]) c++;
+    }
+    for (let y = y0; y < y0 + ch; y++) {
+        if (x0 === 0 || occ[y * nx + x0 - 1]) c++;
+        if (x0 + cw === nx || occ[y * nx + x0 + cw]) c++;
+    }
+    return c / (2 * (cw + ch));
+}
+
+function tryPack(units, s, gapW, g, seq) {
+    const occ = g.mask.slice();
+    const { nx, ny, ax, ay } = g;
+    const out = new Array(units.length);
+    const reach = Math.max(nx, ny);
+    let start = 0;
+    for (const i of seq) {
+        const u = units[i];
+        const cw = Math.max(1, Math.ceil((u.w * s + gapW) / g.cell));
+        const ch = Math.max(1, Math.ceil((u.h * s + gapW) / g.cellY));
+        if (cw > nx || ch > ny) return null;
+        while (start < g.order.length && occ[g.order[start]]) start++;
+        let best = null;
+        let bestScore = -Infinity;
+        let found = 0;
+        let budget = Infinity;
+        for (let k = start; k < g.order.length && found < 16 && budget > 0; k++) {
+            const c = g.order[k];
+            if (occ[c]) continue;
+            if (found) budget--;
+            const cx = c % nx;
+            const cy = (c / nx) | 0;
+            const ox = cx + 0.5 >= ax ? cx : cx - cw + 1;
+            const oy = cy + 0.5 >= ay ? cy : cy - ch + 1;
+            const tries = [[ox, oy], [cx - (cw >> 1), cy - (ch >> 1)], [ox, cy - (ch >> 1)], [cx - (cw >> 1), oy]];
+            for (const [tx, ty] of tries) {
+                if (tx < 0 || ty < 0 || tx + cw > nx || ty + ch > ny) continue;
+                if (!packFits(occ, nx, tx, ty, cw, ch)) continue;
+                const [x0, y0] = packSettle(occ, g, tx, ty, cw, ch);
+                const d = Math.hypot(x0 + cw / 2 - ax, y0 + ch / 2 - ay) / reach;
+                const score = packContact(occ, nx, ny, x0, y0, cw, ch) - d * 1.5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = [x0, y0];
+                }
+                if (!found) budget = cw * ch * 3;
+                found++;
+                break;
+            }
+        }
+        if (!best) return null;
+        const [x0, y0] = best;
+        for (let y = y0; y < y0 + ch; y++) occ.fill(1, y * nx + x0, y * nx + x0 + cw);
+        out[i] = { x: (x0 + cw / 2) * g.cell, y: (y0 + ch / 2) * g.cellY, w: u.w * s, h: u.h * s };
+    }
+    return out;
+}
+
+function packCompute(units, W, H, gapW, fine) {
+    const n = units.length;
+    const unitArea = units.reduce((a, u) => a + u.w * u.h, 0);
+    const shapeArea = S.packShape === "circle" ? Math.PI * W * W / 4 : W * H;
+    const sIdeal = Math.sqrt(shapeArea / unitArea);
+    const g = packGrid(W, H, sIdeal * Math.sqrt(unitArea / n), fine);
+    const seq = units.map((u, i) => i);
+    if (S.packSize === "varied" || S.packSize === "original") seq.sort((a, b) => units[b].w * units[b].h - units[a].w * units[a].h);
+    let hi = sIdeal;
+    let lo = sIdeal * 0.6;
+    let best = tryPack(units, lo, gapW, g, seq);
+    while (!best && lo > sIdeal * 0.01) {
+        hi = lo;
+        lo *= 0.5;
+        best = tryPack(units, lo, gapW, g, seq);
+    }
+    for (let it = 0; it < 9 && best; it++) {
+        const mid = (lo + hi) / 2;
+        const res = tryPack(units, mid, gapW, g, seq);
+        if (res) {
+            lo = mid;
+            best = res;
+        } else {
+            hi = mid;
+        }
+    }
+    return (best || []).map((p) => ({ x: p.x - W / 2, y: p.y - H / 2, w: p.w, h: p.h }));
+}
+
+function packLayout(gap) {
+    const n = order.length;
+    const gapW = Math.max(0, gap);
+    const key = [S.packShape, S.packRatio, S.packFrom, S.packX, S.packY, S.packSize, S.packMin, gapW, S.seed, order.map((i) => i.img.uid + ":" + (i.img.aspect || 1).toFixed(4)).join(",")].join("|");
+    if (packCache.key === key && packCache.res) return packCache.res;
+    const { W, H } = packShapeDims(n);
+    const units = packUnits();
+    const res = packCompute(units, W, H, gapW, false);
+    packCache = { key, res, coarse: true };
+    clearTimeout(packTimer);
+    packTimer = setTimeout(() => {
+        if (packCache.key !== key || S.layout !== "packed") return;
+        packCache = { key, res: packCompute(units, W, H, gapW, true) };
+        layout();
+        requestRender();
+    }, 160);
+    return res;
+}
+
 function positionFree(n, gap) {
     const counts = new Map();
+    const packed = S.layout === "packed" ? packLayout(gap) : null;
     const sp = Math.max(0.2, S.spread);
     const slots = S.layout === "arcs" ? arcSlots(n, gap) : null;
     order.forEach((inst, i) => {
@@ -2431,6 +2700,18 @@ function positionFree(n, gap) {
             const g = Math.sqrt(-2 * Math.log(u));
             x = g * Math.cos(2 * Math.PI * v) * R;
             y = g * Math.sin(2 * Math.PI * v) * R;
+        } else if (packed) {
+            const pk = packed[i];
+            inst.tx = pk ? pk.x : 0;
+            inst.ty = pk ? -pk.y : 0;
+            inst.tw = pk ? pk.w : w;
+            inst.th = pk ? pk.h : h;
+            inst.ta = 0;
+            if (inst.free) {
+                inst.tx = inst.free.x;
+                inst.ty = inst.free.y;
+            }
+            return;
         } else if (S.layout === "spiral") {
             const k = Math.max(LANE * 0.1, LANE * 0.56 + gap * 0.5);
             const rr = k * Math.sqrt(i + 0.5);
@@ -3855,6 +4136,8 @@ async function loadSources(items, label, opts = {}) {
                 if (img.draw) {
                     const c = img.draw();
                     img.aspect = c.width / c.height;
+                    img.srcW = c.width;
+                    img.srcH = c.height;
                     upload(img, c, c.width, c.height);
                 } else {
                     const bmp = await decode(img.file);
@@ -3863,6 +4146,8 @@ async function loadSources(items, label, opts = {}) {
                     const sh = bmp.height || bmp.naturalHeight;
                     if (!sw || !sh) throw new Error("empty");
                     img.aspect = sw / sh;
+                    img.srcW = sw;
+                    img.srcH = sh;
                     upload(img, bmp, sw, sh);
                     if (bmp.close) bmp.close();
                 }
@@ -6342,6 +6627,10 @@ function updateUI() {
     if (p3Btn) p3Btn.disabled = !supportsP3;
     LAYOUTS.forEach((l) => document.body.classList.toggle("layout-" + l, S.layout === l));
     document.body.classList.toggle("layout-free", isFreeform());
+    document.body.classList.toggle("pack-rect", S.packShape === "rect");
+    document.body.classList.toggle("pack-point", S.packFrom === "point");
+    document.body.classList.toggle("pack-min", S.packSize !== "uniform");
+    document.body.classList.toggle("pack-varied", S.packSize === "varied");
     document.body.classList.toggle("has-rotation", S.rotation > 0);
     document.body.classList.toggle("can-overlap", isFreeform() || S.rotation > 0 || S.gap < 0);
     document.body.classList.toggle("bg-grad", S.bgType !== "solid");
@@ -7034,6 +7323,9 @@ function applySettings(data, fromFile) {
     if (!LAYOUTS.includes(next.layout)) next.layout = "columns";
     if (!GRAD_TYPES.includes(next.bgType)) next.bgType = "solid";
     if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
+    if (!["square", "rect", "circle"].includes(next.packShape)) next.packShape = "square";
+    if (!["center", "corner", "edge", "point"].includes(next.packFrom)) next.packFrom = "center";
+    if (!["uniform", "original", "varied", "order"].includes(next.packSize)) next.packSize = "uniform";
     next.bgStops = normStops(next.bgStops) || DEFAULTS.bgStops;
     gradSel = 0;
     if (!FORMAT_INFO[next.exportFormat]) next.exportFormat = "png";
@@ -7970,13 +8262,15 @@ $("#rerollRot").addEventListener("click", () => {
     layout(false);
     changed();
 });
-$("#reroll").addEventListener("click", () => {
+function reroll() {
     S.seed = Math.floor(Math.random() * 1e9);
     order.forEach((i) => { i.free = null; });
     layoutOffset = null;
     layout(true);
     changed();
-});
+}
+$("#reroll").addEventListener("click", reroll);
+$("#rerollSizes").addEventListener("click", reroll);
 $("#lightToggle").addEventListener("click", toggleLight);
 $("#viewReset").addEventListener("click", () => {
     S.spin = 0;

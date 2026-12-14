@@ -6,7 +6,7 @@
 
 Designing a wall of images to showcase their variety used to mean placing every image by hand, skewing the group into perspective, adding shadows, and so on. It took far too long, changes were tedious, and swapping out images often meant starting over.
 
-Image Wall builds these from a folder of images. It lays them out in columns, rows, a grid, a pile, a spiral, or arcs, and the view can be tilted, turned, and zoomed freely. Images can be sorted by name, size, or color and moved individually. Borders, shadows, backgrounds, lighting, focus blur, and grain can all be adjusted before downloading a high-resolution image.
+Image Wall builds these from a folder of images. It lays them out in columns, rows, a grid, a pile, a spiral, arcs, or packed into a shape, and the view can be tilted, turned, and zoomed freely. Images can be sorted by name, size, or color and moved individually. Borders, shadows, backgrounds, lighting, focus blur, and grain can all be adjusted before downloading a high-resolution image.
 
 It runs entirely in the browser with no uploads and no tracking, and it works offline. It's free to use for any purpose, including commercial work.
 
@@ -19,7 +19,8 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 ## Features
 
 - Smooth with hundreds of images
-- Columns, rows, alternating, grid, pile, spiral, and arc layouts
+- Columns, rows, alternating, grid, pile, spiral, arc, and packed layouts
+- Packing into a square, rectangle, or circle, filled from the center, a corner, an edge, or any point, with same, original, varied, or ordered sizes
 - Sorting by name, size, and several color methods
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
