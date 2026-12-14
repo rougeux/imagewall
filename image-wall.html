@@ -611,7 +611,7 @@ body.bg-grad .seg[data-key=bgType] { margin-block-end: 12px; }
 .gb-tools .tb { block-size: 26px; inline-size: 26px; justify-content: center; padding: 0; }
 #stopSwatch { block-size: 22px; inline-size: 22px; }
 body:not(.layout-grid) .grid-only { display: none; }
-body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layout-packed .cols-only, body.layout-packed .overlap-only { display: none; }
+body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layout-packed .cols-only { display: none; }
 body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, body:not(.pack-min) .pack-min-only { display: none; }
 body:not(.pack-varied) .pack-varied-only { display: none; }
 body:not(.layout-free) .free-only { display: none; }
@@ -2582,8 +2582,8 @@ function tryPack(units, s, gapW, g, seq, o) {
     let start = 0;
     for (const i of seq) {
         const u = units[i];
-        const cw = Math.max(1, Math.ceil((u.w * s + gapW) / g.cell));
-        const ch = Math.max(1, Math.ceil((u.h * s + gapW) / g.cellY));
+        const cw = Math.max(1, Math.ceil(Math.max(u.w * s * 0.1, u.w * s + gapW) / g.cell));
+        const ch = Math.max(1, Math.ceil(Math.max(u.h * s * 0.1, u.h * s + gapW) / g.cellY));
         if (cw > nx || ch > ny) return null;
         while (start < g.order.length && !run[g.order[start]]) start++;
         let best = null;
@@ -2688,7 +2688,7 @@ function packWorkerStart() {
 function packLayout(gap) {
     const n = order.length;
     const { W, H } = packShapeDims(n);
-    const job = { pull: 4, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: Math.max(0, gap), W, H, units: packUnits() };
+    const job = { pull: 4, shape: S.packShape, from: S.packFrom, x: S.packX, y: S.packY, size: S.packSize, gapW: gap, W, H, units: packUnits() };
     const key = JSON.stringify(job);
     job.key = key;
     if (packCache.key === key) return packCache.res;
@@ -6688,7 +6688,7 @@ function updateUI() {
     document.body.classList.toggle("pack-min", S.packSize !== "uniform");
     document.body.classList.toggle("pack-varied", S.packSize === "varied");
     document.body.classList.toggle("has-rotation", S.rotation > 0);
-    document.body.classList.toggle("can-overlap", isFreeform() || S.rotation > 0 || S.gap < 0);
+    document.body.classList.toggle("can-overlap", S.layout === "packed" ? S.gap < 0 : isFreeform() || S.rotation > 0 || S.gap < 0);
     document.body.classList.toggle("bg-grad", S.bgType !== "solid");
     document.body.classList.toggle("bg-linear", S.bgType === "linear");
     document.body.classList.toggle("bg-radial", S.bgType === "radial");
