@@ -901,27 +901,145 @@ body.info-open #infoPanel { display: flex; }
 .info-more:hover { background: var(--control-hover); }
 
 #help {
-    background: var(--surface);
-    border-radius: 12px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    align-items: center;
+    background: rgba(10, 10, 10, 0.5);
     display: none;
-    inline-size: min(380px, calc(100vw - 24px));
-    inset-block-start: 56px;
-    inset-inline-start: 50%;
-    max-block-size: calc(100dvh - 72px);
-    overflow-y: auto;
-    padding: 14px 16px;
+    inset: 0;
+    justify-content: center;
     position: fixed;
-    transform: translateX(-50%);
     z-index: 40;
 }
 
-#help.show { display: block; }
-#help h2 { font-size: 13px; margin: 0 0 8px; }
-#help h2.h-touch { margin-block-start: 16px; }
-#help dl { display: grid; gap: 5px 12px; grid-template-columns: auto 1fr; margin: 0; }
-#help dt { color: var(--text-2); font-weight: 600; white-space: nowrap; }
-#help dd { margin: 0; }
+#help.show { display: flex; }
+
+#help .modal {
+    background: var(--surface);
+    border-radius: 16px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+    inline-size: min(780px, calc(100vw - 24px));
+    max-block-size: calc(100dvh - 48px);
+    overflow-y: auto;
+    padding: 22px 24px 10px;
+    position: relative;
+}
+
+#help h2 { font-size: 20px; margin: 0 0 14px; }
+#help .close { inset-block-start: 14px; inset-inline-end: 14px; position: absolute; }
+
+.hseg {
+    background: var(--control);
+    border-radius: 10px;
+    display: inline-flex;
+    gap: 2px;
+    margin-block-end: 16px;
+    padding: 3px;
+}
+
+.hseg button {
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    color: var(--text-2);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    padding-block: 6px;
+    padding-inline: 14px;
+}
+
+.hseg button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); color: var(--text); }
+.hpane { columns: 2 330px; column-gap: 14px; }
+.hpane:not(.on) { display: none; }
+
+.hcard {
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    break-inside: avoid;
+    margin-block-end: 14px;
+    padding-block: 12px 8px;
+    padding-inline: 14px;
+}
+
+.hcard h3 { color: var(--text-2); font-size: 11px; letter-spacing: 0.05em; margin: 0 0 8px; text-transform: uppercase; }
+.hrows { list-style: none; margin: 0; padding: 0; }
+
+.hrows li {
+    align-items: start;
+    column-gap: 10px;
+    display: grid;
+    font-size: 12.5px;
+    grid-template-columns: 26px 1fr;
+    line-height: 1.4;
+    margin-block-end: 9px;
+}
+
+.hrows b { font-weight: 600; grid-column: 2; }
+.hrows span { color: var(--text-2); grid-column: 2; }
+.hrows .gi { grid-row: span 2; }
+
+.gi {
+    block-size: 26px;
+    fill: none;
+    inline-size: 26px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+}
+
+.gi .hl { fill: var(--accent); stroke: none; }
+.gi .fp { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); }
+.gi .dash { stroke-dasharray: 2.5 2.5; }
+.htools { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; margin-block-end: 6px; }
+
+.htools div {
+    background: var(--control);
+    border-radius: 10px;
+    display: grid;
+    font-size: 12.5px;
+    gap: 2px;
+    padding: 10px;
+}
+
+.htools svg {
+    block-size: 20px;
+    fill: none;
+    inline-size: 20px;
+    margin-block-end: 4px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.3;
+}
+
+.htools span { color: var(--text-2); }
+
+.hkeys {
+    align-items: center;
+    column-gap: 10px;
+    display: grid;
+    font-size: 12.5px;
+    grid-template-columns: auto 1fr;
+    margin: 0 0 6px;
+    row-gap: 6px;
+}
+
+.hkeys dt { display: flex; gap: 3px; justify-content: end; }
+.hkeys dd { color: var(--text-2); margin: 0; }
+
+#help kbd {
+    background: var(--surface);
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 var(--line-2);
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.6;
+    min-inline-size: 1.6em;
+    padding-inline: 5px;
+    text-align: center;
+}
+
 kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 4px; }
 
 @media (max-width: 1200px) {
@@ -1015,7 +1133,6 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     #picker .hue { block-size: 24px; }
     #picker .knob { block-size: 24px; inline-size: 24px; }
     #picker .presets button { min-block-size: 26px; }
-    #help dl { gap: 8px 14px; }
     .ebtn { block-size: 48px; font-size: 15px; }
     .linkbtn { padding-block: 6px; }
 }
@@ -1164,40 +1281,106 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     </div>
     <div id="marquee"></div>
     <div id="help">
-        <h2>Controls</h2>
-        <dl>
-            <dt>Drag</dt><dd>Pan (Pan tool, or hold <kbd>Space</kbd>)</dd>
-            <dt>Right-drag</dt><dd>Orbit: sideways spins, up and down tilts. Or <kbd>Alt</kbd>+drag.</dd>
-            <dt>Shift+right-drag</dt><dd>Roll the view</dd>
-            <dt>Scroll / pinch</dt><dd>Zoom toward the cursor</dd>
-            <dt>Scrub fields</dt><dd>Drag a field sideways, or click to type. <kbd>Shift</kbd> is faster, <kbd>Alt</kbd> finer.</dd>
-            <dt><kbd>H</kbd> <kbd>V</kbd> <kbd>G</kbd> <kbd>F</kbd></dt><dd>Pan, Arrange, Light, Focus tools</dd>
-            <dt>Arrange tool</dt><dd>Click to select, <kbd>Shift</kbd>-click to add, drag empty space to box-select, drag an image to move it. <kbd>Delete</kbd> removes the selection.</dd>
-            <dt><kbd>Shift</kbd>/<kbd>Cmd</kbd>+drag</dt><dd>Box-select to add to the selection with any tool, even starting on an image. The view stays put. Click empty space or press <kbd>Esc</kbd> to deselect.</dd>
-            <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd></dt><dd>Undo (add <kbd>Shift</kbd> to redo)</dd>
-            <dt><kbd>L</kbd> <kbd>S</kbd> <kbd>R</kbd></dt><dd>Layout, Shuffle, Randomize</dd>
-            <dt><kbd>0</kbd></dt><dd>Fit (<kbd>Shift</kbd>+<kbd>0</kbd> also flattens)</dd>
-            <dt><kbd>E</kbd> <kbd>C</kbd></dt><dd>Download, copy PNG</dd>
-            <dt><kbd>P</kbd></dt><dd>Presets</dd>
-            <dt><kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Delete</kbd></dt><dd>Clear all images and keep settings</dd>
-            <dt><kbd>\</kbd></dt><dd>Hide or show the panel</dd>
-            <dt><kbd>I</kbd></dt><dd>Show or hide details for selected images</dd>
-            <dt>Packed layout</dt><dd>Tight fills the shape edge to edge. Loose keeps the sizes you pick and can pack by each image&rsquo;s outline. Images follow the sort order out from the fill point; grid sorts keep their two-dimensional arrangement.</dd>
-            <dt>Pick point</dt><dd>With Fill from set to Point, click <em>Pick point on canvas</em>, then click where packing should start</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Cancel Loose packing in progress, or stop picking a point</dd>
-        </dl>
-        <h2 class="h-touch">Touch</h2>
-        <dl>
-            <dt>One finger</dt><dd>Pan with the Pan tool, or use the selected tool</dd>
-            <dt>Pinch</dt><dd>Zoom</dd>
-            <dt>Twist</dt><dd>Spin the wall with two fingers</dd>
-            <dt>Two-finger drag</dt><dd>Up or down together tilts the wall. Other two-finger moves pan.</dd>
-            <dt>Three-finger drag</dt><dd>Orbit: sideways spins, up and down tilts</dd>
-            <dt>Arrange tool</dt><dd>Tap images to select or deselect, drag an image to move it, drag empty space to box-select, tap empty space to clear.</dd>
-            <dt>Fields</dt><dd>Drag sideways to change, or tap to type</dd>
-            <dt>Roll</dt><dd>Use the Roll field in the View section</dd>
-            <dt>Panel</dt><dd>On phones, drag the handle at the top of the panel to resize it</dd>
-        </dl>
+        <div class="modal" role="dialog" aria-labelledby="helpTitle">
+            <button class="tb close" id="helpClose" title="Close (Esc)"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+            <h2 id="helpTitle">Controls</h2>
+            <div class="hseg" role="tablist">
+                <button role="tab" data-htab="mouse">Mouse and keyboard</button>
+                <button role="tab" data-htab="touch">Touch</button>
+            </div>
+            <div class="hpane" data-pane="mouse">
+                <section class="hcard">
+                    <h3>Move around</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" /><path class="hl" d="M12 3a5 5 0 0 0-5 5v2h5z" /><path d="M12 3v7M7 10h10" /></svg><b>Drag</b><span>Pan with the Pan tool, or hold <kbd>Space</kbd> with any tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" /><path class="hl" d="M12 3a5 5 0 0 1 5 5v2h-5z" /><path d="M12 3v7M7 10h10" /></svg><b>Right-drag</b><span>Orbit: sideways spins, up and down tilts. Or <kbd class="k-alt">Alt</kbd> + drag.</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" /><path d="M17.5 3.5v4h-4" /></svg><b><kbd>Shift</kbd> + right-drag</b><span>Roll the view</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="5" /><path class="hl" d="M11 6.5h2v4h-2z" /><path d="M12 13.5v4M10.5 16l1.5 1.5 1.5-1.5" /></svg><b>Scroll</b><span>Zoom toward the cursor</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4" /></svg><b><kbd>0</kbd></b><span>Fit the wall in view. <kbd>Shift</kbd> + <kbd>0</kbd> also flattens it.</span></li>
+                    </ul>
+                </section>
+                <section class="hcard">
+                    <h3>Tools</h3>
+                    <div class="htools">
+                        <div><svg viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13M8 1.5 6.3 3.2M8 1.5l1.7 1.7M8 14.5l-1.7-1.7M8 14.5l1.7-1.7M1.5 8l1.7-1.7M1.5 8l1.7 1.7M14.5 8l-1.7-1.7M14.5 8l-1.7 1.7" /></svg><b>Pan <kbd>H</kbd></b><span>Drag to move the view</span></div>
+                        <div><svg viewBox="0 0 16 16"><path d="M3 2.5l9 4.2-4 1.1-1.6 4z" /></svg><b>Arrange <kbd>V</kbd></b><span>Select and move images</span></div>
+                        <div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" /><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" /></svg><b>Light <kbd>G</kbd></b><span>Drag to move the light</span></div>
+                        <div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.5" /></svg><b>Focus <kbd>F</kbd></b><span>Click where the view is sharp</span></div>
+                    </div>
+                </section>
+                <section class="hcard">
+                    <h3>Select and arrange</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M6 4l11 5.2-4.9 1.3-2 4.9z" /></svg><b>Click</b><span>Select an image with the Arrange tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M6 4l11 5.2-4.9 1.3-2 4.9z" /><path d="M17 15v6M14 18h6" /></svg><b><kbd>Shift</kbd> + click</b><span>Add or remove an image. <kbd class="k-mod">Ctrl</kbd> works too.</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="3.5" y="4.5" width="17" height="13" rx="1.5" /><path d="M14 13l6 2.8-2.7.7-1.1 2.7z" /></svg><b><kbd>Shift</kbd> + drag</b><span>Box-select with any tool, without moving the view</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="4" y="6" width="10" height="12" rx="1.5" /><path d="M17 12h4M19.5 10l1.5 2-1.5 2" /></svg><b>Drag an image</b><span>Move it with the Arrange tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12" /></svg><b><kbd>Delete</kbd></b><span>Remove the selected images</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="4" y="5" width="16" height="14" rx="1.5" /><path d="M9 10l6 6M15 10l-6 6" /></svg><b><kbd>Esc</kbd></b><span>Deselect, or click empty space</span></li>
+                    </ul>
+                </section>
+                <section class="hcard">
+                    <h3>Shortcuts</h3>
+                    <dl class="hkeys">
+                        <dt><kbd class="k-mod">Ctrl</kbd><kbd>Z</kbd></dt><dd>Undo</dd>
+                        <dt><kbd>Shift</kbd><kbd class="k-mod">Ctrl</kbd><kbd>Z</kbd></dt><dd>Redo</dd>
+                        <dt><kbd>L</kbd></dt><dd>Next layout</dd>
+                        <dt><kbd>S</kbd></dt><dd>Shuffle</dd>
+                        <dt><kbd>R</kbd></dt><dd>Randomize</dd>
+                        <dt><kbd>P</kbd></dt><dd>Presets</dd>
+                        <dt><kbd>E</kbd></dt><dd>Download</dd>
+                        <dt><kbd>C</kbd></dt><dd>Copy as PNG</dd>
+                        <dt><kbd>I</kbd></dt><dd>Image info</dd>
+                        <dt><kbd>\</kbd></dt><dd>Hide or show the panel</dd>
+                        <dt><kbd>?</kbd></dt><dd>These controls</dd>
+                        <dt><kbd>Shift</kbd><kbd class="k-mod">Ctrl</kbd><kbd>Delete</kbd></dt><dd>Clear all images, keep settings</dd>
+                    </dl>
+                </section>
+                <section class="hcard">
+                    <h3>Number fields</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3" /><path d="M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2" /></svg><b>Drag sideways</b><span>Change the value. Hold <kbd>Shift</kbd> for faster, <kbd class="k-alt">Alt</kbd> for finer.</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3" /><path d="M12 9.5v5" /></svg><b>Click</b><span>Type a value</span></li>
+                    </ul>
+                </section>
+                <section class="hcard">
+                    <h3>Packed layout</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></svg><b>Pick point</b><span>With Fill from set to Point, click <em>Pick point on canvas</em>, then click the canvas</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="4" rx="2" /><path class="hl" d="M5 11.2h7v1.6H5z" /></svg><b><kbd>Esc</kbd></b><span>Cancel Loose packing while it works</span></li>
+                    </ul>
+                </section>
+            </div>
+            <div class="hpane" data-pane="touch">
+                <section class="hcard">
+                    <h3>Move around</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="12" cy="14" r="3" /><path d="M12 9V3M10 5l2-2 2 2" /></svg><b>One finger</b><span>Pan with the Pan tool, or use the selected tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="7" cy="17" r="2.5" /><circle class="fp" cx="17" cy="7" r="2.5" /><path d="M10 14l3-3M11 11h2v2" /></svg><b>Pinch</b><span>Zoom in and out</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="6.5" cy="15" r="2.5" /><circle class="fp" cx="17.5" cy="9" r="2.5" /><path d="M5 9.5a8 8 0 0 1 8.5-5M13.5 2.5l.2 2-2 .6" /></svg><b>Twist</b><span>Spin the wall with two fingers</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="8.5" cy="16" r="2.5" /><circle class="fp" cx="15.5" cy="16" r="2.5" /><path d="M12 11V3M10 5l2-2 2 2" /></svg><b>Two fingers up or down</b><span>Tilt the wall. Other two-finger moves pan.</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="6" cy="15" r="2.2" /><circle class="fp" cx="12" cy="15" r="2.2" /><circle class="fp" cx="18" cy="15" r="2.2" /><path d="M5 9h14M17 7l2 2-2 2M7 7 5 9l2 2" /></svg><b>Three-finger drag</b><span>Orbit: sideways spins, up and down tilts</span></li>
+                    </ul>
+                </section>
+                <section class="hcard">
+                    <h3>Select and arrange</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle class="fp" cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="7" /></svg><b>Tap</b><span>Select or deselect an image with the Arrange tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="4" y="6" width="10" height="12" rx="1.5" /><path d="M17 12h4M19.5 10l1.5 2-1.5 2" /></svg><b>Drag an image</b><span>Move it</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="3.5" y="4.5" width="17" height="13" rx="1.5" /><circle class="fp" cx="17" cy="15" r="2.5" /></svg><b>Drag empty space</b><span>Box-select</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="4" y="5" width="16" height="14" rx="1.5" /><path d="M9 10l6 6M15 10l-6 6" /></svg><b>Tap empty space</b><span>Deselect</span></li>
+                    </ul>
+                </section>
+                <section class="hcard">
+                    <h3>Fields and panel</h3>
+                    <ul class="hrows">
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3" /><path d="M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2" /></svg><b>Drag sideways</b><span>Change a value, or tap to type one</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" /><path d="M17.5 3.5v4h-4" /></svg><b>Roll</b><span>Use the Roll field in the View section</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2" /><path d="M9 12h6M12 2v4M10 4l2-2 2 2" /></svg><b>Panel handle</b><span>On phones, drag it to resize the panel</span></li>
+                    </ul>
+                </section>
+            </div>
+        </div>
     </div>
     <div id="empty">
         <div class="drop">
@@ -9380,6 +9563,26 @@ $("#quickExport").addEventListener("click", exportPng);
 $("#download").addEventListener("click", exportPng);
 $("#copy").addEventListener("click", copyPng);
 $("#helpBtn").addEventListener("click", () => $("#help").classList.toggle("show"));
+$("#helpClose").addEventListener("click", () => $("#help").classList.remove("show"));
+$("#help").addEventListener("click", (e) => {
+    if (e.target === $("#help")) $("#help").classList.remove("show");
+});
+
+function setHelpTab(name) {
+    $$(".hseg button").forEach((b) => {
+        b.classList.toggle("on", b.dataset.htab === name);
+        b.setAttribute("aria-selected", b.dataset.htab === name ? "true" : "false");
+    });
+    $$(".hpane").forEach((p) => p.classList.toggle("on", p.dataset.pane === name));
+}
+
+$$(".hseg button").forEach((b) => b.addEventListener("click", () => setHelpTab(b.dataset.htab)));
+setHelpTab(matchMedia("(any-pointer: fine)").matches ? "mouse" : "touch");
+{
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    $$("#help .k-mod").forEach((k) => { k.textContent = mac ? "\u2318" : "Ctrl"; });
+    $$("#help .k-alt").forEach((k) => { k.textContent = mac ? "Option" : "Alt"; });
+}
 $("#panelBtn").addEventListener("click", togglePanel);
 $("#saveSettings").addEventListener("click", saveSettingsFile);
 $("#loadSettings").addEventListener("click", () => $("#settingsInput").click());
