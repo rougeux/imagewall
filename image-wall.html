@@ -170,17 +170,9 @@ button, input { color: inherit; font: inherit; }
 
 #about.show { display: flex; }
 
-#about .modal {
-    background: var(--surface);
-    border-radius: 16px;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
-    inline-size: min(560px, calc(100vw - 32px));
-    max-block-size: calc(100vh - 64px);
-    overflow-y: auto;
-    padding: 28px 32px 24px;
-    position: relative;
-    user-select: text;
-}
+#about .modal { inline-size: min(560px, calc(100vw - 32px)); }
+#about .mhead { padding-block: 28px 6px; padding-inline: 32px; }
+#about .mbody { padding-block: 0 24px; padding-inline: 32px; user-select: text; }
 
 #about h2 { align-items: center; display: flex; font-size: 22px; gap: 10px; margin: 0 0 4px; }
 #about .sub { color: var(--text-2); font-size: 13px; margin: 0 0 18px; }
@@ -912,18 +904,24 @@ body.info-open #infoPanel { display: flex; }
 
 #help.show { display: flex; }
 
-#help .modal {
+.modal {
     background: var(--surface);
     border-radius: 16px;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
-    inline-size: min(520px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
     max-block-size: calc(100dvh - 48px);
-    overflow-y: auto;
-    padding: 22px 24px 10px;
+    overflow: hidden;
     position: relative;
 }
 
+.modal .mbody { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+#help .modal { inline-size: min(520px, calc(100vw - 24px)); }
+#help .mhead { padding-block: 22px 14px; padding-inline: 24px; }
+#help .mbody { padding-block: 0 10px; padding-inline: 24px; }
+
 #help h2 { font-size: 20px; margin: 0 0 14px; }
+#help .mhead .hseg { margin-block-end: 0; }
 #help .close { inset-block-start: 14px; inset-inline-end: 14px; position: absolute; }
 
 .hseg {
@@ -1259,11 +1257,14 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     <div id="help">
         <div class="modal" role="dialog" aria-labelledby="helpTitle">
             <button class="tb close" id="helpClose" title="Close (Esc)"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-            <h2 id="helpTitle">Controls</h2>
-            <div class="hseg" role="tablist">
-                <button role="tab" data-htab="mouse">Mouse and keyboard</button>
-                <button role="tab" data-htab="touch">Touch</button>
+            <div class="mhead">
+                <h2 id="helpTitle">Controls</h2>
+                <div class="hseg" role="tablist">
+                    <button role="tab" data-htab="mouse">Mouse and keyboard</button>
+                    <button role="tab" data-htab="touch">Touch</button>
+                </div>
             </div>
+            <div class="mbody">
             <div class="hpane" data-pane="mouse">
                 <section class="hcard">
                     <h3>Move around</h3>
@@ -1355,6 +1356,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                         <li><svg class="gi" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2" /><path d="M9 12h6M12 2v4M10 4l2-2 2 2" /></svg><b>Panel handle</b><span>On phones, drag it to resize the panel</span></li>
                     </ul>
                 </section>
+            </div>
             </div>
         </div>
     </div>
@@ -1523,7 +1525,10 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
 <div id="about">
     <div class="modal" role="dialog" aria-labelledby="aboutTitle">
         <button class="tb close" id="aboutClose" title="Close (Esc)"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
-        <h2 id="aboutTitle"><span class="app-name">Image Wall</span></h2>
+        <div class="mhead">
+            <h2 id="aboutTitle"><span class="app-name">Image Wall</span></h2>
+        </div>
+        <div class="mbody">
         <p class="sub">Turn a folder of images into polished perspective mockups for portfolios, case studies, blog posts, and social media.</p>
         <p>Drop in screenshots, photos, or scans, arrange them into a wall, pile, spiral, or arc, tilt the view in 3D, and export a high-resolution image. It replaces the slow work of building these graphics by hand in a design tool.</p>
         <p><strong>You own everything you make with Image Wall, and your images never leave your computer.</strong> It&rsquo;s free to use for personal and commercial work.</p>
@@ -1544,6 +1549,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         </ul>
         <p>Use the latest version online at <a href="https://www.c82.net/imagewall" target="_blank" rel="noopener">www.c82.net/imagewall</a>, or download it to use offline. The source code is on <a href="https://github.com/rougeux/imagewall" target="_blank" rel="noopener">GitHub</a> under the <a href="https://github.com/rougeux/imagewall/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>. Questions, ideas, or bugs? <a href="https://github.com/rougeux/imagewall/issues" target="_blank" rel="noopener">Open an issue</a> or <a href="https://www.c82.net" target="_blank" rel="noopener">get in touch</a>.</p>
         <div class="foot">Image Wall <span id="aboutVersion"></span> &middot; Created by Nicholas Rougeux &middot; <a href="https://www.c82.net" target="_blank" rel="noopener">c82.net</a></div>
+        </div>
     </div>
 </div>
 <div id="tip"></div>
