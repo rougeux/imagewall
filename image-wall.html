@@ -916,7 +916,7 @@ body.info-open #infoPanel { display: flex; }
     background: var(--surface);
     border-radius: 16px;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
-    inline-size: min(780px, calc(100vw - 24px));
+    inline-size: min(520px, calc(100vw - 24px));
     max-block-size: calc(100dvh - 48px);
     overflow-y: auto;
     padding: 22px 24px 10px;
@@ -948,14 +948,12 @@ body.info-open #infoPanel { display: flex; }
 }
 
 .hseg button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); color: var(--text); }
-.hpane { columns: 2 330px; column-gap: 14px; }
 .hpane:not(.on) { display: none; }
 
 .hcard {
     border: 1px solid var(--line-2);
     border-radius: 12px;
-    break-inside: avoid;
-    margin-block-end: 14px;
+    margin-block-end: 12px;
     padding-block: 12px 8px;
     padding-inline: 14px;
 }
@@ -990,29 +988,7 @@ body.info-open #infoPanel { display: flex; }
 .gi .hl { fill: var(--accent); stroke: none; }
 .gi .fp { fill: var(--accent); fill-opacity: 0.25; stroke: var(--accent); }
 .gi .dash { stroke-dasharray: 2.5 2.5; }
-.htools { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; margin-block-end: 6px; }
-
-.htools div {
-    background: var(--control);
-    border-radius: 10px;
-    display: grid;
-    font-size: 12.5px;
-    gap: 2px;
-    padding: 10px;
-}
-
-.htools svg {
-    block-size: 20px;
-    fill: none;
-    inline-size: 20px;
-    margin-block-end: 4px;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.3;
-}
-
-.htools span { color: var(--text-2); }
+.gi.gi16 { padding: 2px; stroke-width: 1.05; }
 
 .hkeys {
     align-items: center;
@@ -1301,12 +1277,12 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 </section>
                 <section class="hcard">
                     <h3>Tools</h3>
-                    <div class="htools">
-                        <div><svg viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13M8 1.5 6.3 3.2M8 1.5l1.7 1.7M8 14.5l-1.7-1.7M8 14.5l1.7-1.7M1.5 8l1.7-1.7M1.5 8l1.7 1.7M14.5 8l-1.7-1.7M14.5 8l-1.7 1.7" /></svg><b>Pan <kbd>H</kbd></b><span>Drag to move the view</span></div>
-                        <div><svg viewBox="0 0 16 16"><path d="M3 2.5l9 4.2-4 1.1-1.6 4z" /></svg><b>Arrange <kbd>V</kbd></b><span>Select and move images</span></div>
-                        <div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" /><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" /></svg><b>Light <kbd>G</kbd></b><span>Drag to move the light</span></div>
-                        <div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.5" /></svg><b>Focus <kbd>F</kbd></b><span>Click where the view is sharp</span></div>
-                    </div>
+                    <ul class="hrows">
+                        <li><svg class="gi gi16" viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13M8 1.5 6.3 3.2M8 1.5l1.7 1.7M8 14.5l-1.7-1.7M8 14.5l1.7-1.7M1.5 8l1.7-1.7M1.5 8l1.7 1.7M14.5 8l-1.7-1.7M14.5 8l-1.7 1.7" /></svg><b>Pan <kbd>H</kbd></b><span>Drag to move the view</span></li>
+                        <li><svg class="gi gi16" viewBox="0 0 16 16"><path d="M3 2.5l9 4.2-4 1.1-1.6 4z" /></svg><b>Arrange <kbd>V</kbd></b><span>Select and move images</span></li>
+                        <li><svg class="gi gi16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8" /><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" /></svg><b>Light <kbd>G</kbd></b><span>Drag to move the light</span></li>
+                        <li><svg class="gi gi16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.5" /></svg><b>Focus <kbd>F</kbd></b><span>Click where the view is sharp</span></li>
+                    </ul>
                 </section>
                 <section class="hcard">
                     <h3>Select and arrange</h3>
