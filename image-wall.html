@@ -1238,6 +1238,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                     <button class="sorti" data-sort="brightness"><svg class="mi" viewBox="0 0 34 22" data-icon="brightness"></svg><span class="mt">Brightness<small>Lightest to darkest.</small></span></button>
                     <button class="sorti" data-sort="vivid"><svg class="mi" viewBox="0 0 34 22" data-icon="vivid"></svg><span class="mt">Colorfulness<small>Most vivid first, fading to muted and gray.</small></span></button>
                     <button class="sorti" data-sort="warm"><svg class="mi" viewBox="0 0 34 22" data-icon="warm"></svg><span class="mt">Warm to cool<small>Reds and oranges, through neutrals, to blues.</small></span></button>
+                    <button class="sorti" data-sort="busy"><svg class="mi" viewBox="0 0 34 22" data-icon="busy"></svg><span class="mt">Calm to busy<small>Simple, flat images first, ending with the most detailed and colorful.</small></span></button>
                     <div class="sortrow"><button class="sorti" data-sort="closest"><svg class="mi" viewBox="0 0 34 22" data-icon="closest"></svg><span class="mt">Closest to a color<small>Nearest matches first. Pick the color with the swatch.</small></span></button><button class="swatch" data-color="sortColor" id="sortSwatch" title="Color to match"></button></div>
                     <button class="sorti" data-sort="huegrid"><svg class="mi" viewBox="0 0 34 22" data-icon="huegrid"></svg><span class="mt">Hue &times; brightness<small>Lanes step through the rainbow, and each lane runs light to dark.</small></span></button>
                 </div>
@@ -3907,6 +3908,11 @@ function vividKey(inst) {
     return c.vivid !== undefined ? c.vivid : Math.hypot(c.avg[1], c.avg[2]);
 }
 
+function busyKey(inst) {
+    const c = colorOf(inst);
+    return c.busy !== undefined ? c.busy : 0;
+}
+
 function warmKey(inst) {
     const c = colorOf(inst);
     const t = 55 * DEG;
@@ -4172,6 +4178,7 @@ function sortBy(kind) {
         else if (kind === "brightness") sorted = list.sort((a, b) => colorOf(b).avg[0] - colorOf(a).avg[0]);
         else if (kind === "accent") sorted = list.sort((a, b) => accentKey(a) - accentKey(b));
         else if (kind === "vivid") sorted = list.sort((a, b) => vividKey(b) - vividKey(a));
+        else if (kind === "busy") sorted = list.sort((a, b) => busyKey(a) - busyKey(b));
         else if (kind === "warm") sorted = list.sort((a, b) => warmKey(b) - warmKey(a));
         else if (kind === "closest") {
             const rgb = hexToRgb(S.sortColor);
@@ -5232,12 +5239,30 @@ function computeColor(img, tw, th) {
     featCtx.drawImage(uploadCanvas, 0, 0, tw, th, 0, 0, n, n);
     const data = featCtx.getImageData(0, 0, n, n).data;
     const px = [];
+    const grid = new Array(n * n).fill(null);
     for (let i = 0; i < data.length; i += 4) {
         const w = data[i + 3] / 255;
         if (w < 0.1) continue;
         const lab = srgbToLab(data[i] / w, data[i + 1] / w, data[i + 2] / w);
         px.push([lab[0], lab[1], lab[2], w]);
+        grid[i / 4] = lab;
     }
+    let edge = 0;
+    let edges = 0;
+    for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+            const a = grid[y * n + x];
+            if (!a) continue;
+            [[1, 0], [0, 1]].forEach(([dx, dy]) => {
+                if (x + dx >= n || y + dy >= n) return;
+                const b = grid[(y + dy) * n + x + dx];
+                if (!b) return;
+                edge += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+                edges++;
+            });
+        }
+    }
+    edge = edges ? edge / edges : 0;
     if (!px.length) px.push([100, 0, 0, 1]);
     let tw0 = 0;
     const avg = [0, 0, 0];
@@ -5251,6 +5276,11 @@ function computeColor(img, tw, th) {
         vivid += Math.hypot(p[1], p[2]) * p[3];
     });
     vivid /= tw0;
+    let spread = 0;
+    px.forEach((p) => {
+        spread += ((p[0] - avg[0]) ** 2 + (p[1] - avg[1]) ** 2 + (p[2] - avg[2]) ** 2) * p[3];
+    });
+    spread = Math.sqrt(spread / tw0);
     const sorted = px.slice().sort((a, b) => a[0] - b[0]);
     const K = Math.min(4, px.length);
     let cents = Array.from({ length: K }, (_, i) => sorted[Math.floor((i + 0.5) / K * sorted.length)].slice(0, 3));
@@ -5298,6 +5328,7 @@ function computeColor(img, tw, th) {
         avgChroma: Math.hypot(avg[1], avg[2]),
         avgHue: (Math.atan2(avg[2], avg[1]) * 180 / Math.PI + 360 - 20) % 360,
         vivid,
+        busy: edge * 1.5 + spread * 0.5,
         pal: cents.map((c, j) => [c[0], c[1], c[2], groups[j].w / tw0])
     };
 }
@@ -9672,6 +9703,19 @@ function sortIcon(kind) {
     if (kind === "hue") return gridIcon(7, 1, (c) => (c === 6 ? "#a3a39e" : hsl(c * 50, 70, 55)));
     if (kind === "accent") return gridIcon(7, 1, (c) => (c === 6 ? "#a3a39e" : hsl(c * 50, 25, 62))) + [0, 1, 2, 3, 4, 5].map((c) => '<rect x="' + (c * 34 / 7 + 1.6) + '" y="7.5" width="' + (34 / 7 - 3.2) + '" height="7" rx="1" fill="' + hsl(c * 50, 85, 50) + '" />').join("");
     if (kind === "vivid") return gridIcon(7, 1, (c) => hsl(205, 90 - c * 14, 52 + c * 2));
+    if (kind === "busy") {
+        const w = 34 / 7;
+        const hues = [205, 20, 140, 280, 50, 330, 100, 250];
+        let out = "";
+        for (let c = 0; c < 7; c++) {
+            const parts = c + 1;
+            const ph = 21 / parts;
+            for (let k = 0; k < parts; k++) {
+                out += '<rect x="' + (c * w + 0.5) + '" y="' + (0.5 + k * ph) + '" width="' + (w - 1) + '" height="' + (ph - (parts > 1 ? 0.6 : 0)) + '" rx="' + (parts > 3 ? 0.4 : 1) + '" fill="' + hsl(hues[(k + c) % hues.length], c ? 60 : 30, c ? 60 - (k % 2) * 14 : 72) + '" />';
+            }
+        }
+        return out;
+    }
     if (kind === "warm") return gridIcon(7, 1, (c) => ["#e2553a", "#ec8a3c", "#e9b95c", "#c8c4bb", "#8fb3c9", "#4f86c6", "#3b5fb8"][c]);
     if (kind === "closest") return gridIcon(7, 1, (c) => hsl(215, 75 - c * 9, 50 + c * 6)) + '<circle cx="2.9" cy="11" r="1.6" fill="#ffffff" />';
     if (kind === "brightness") return gridIcon(7, 1, (c) => hsl(30, 6, 96 - c * 14)) + '<rect x="0.5" y="0.5" width="33" height="21" rx="1.5" fill="none" stroke="currentColor" stroke-opacity="0.25" />';
