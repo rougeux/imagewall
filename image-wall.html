@@ -395,6 +395,7 @@ body.panel-hidden #panel { display: none; }
 }
 
 .f { cursor: ew-resize; }
+.f[data-noscrub] { cursor: text; }
 .f > span { color: var(--text-2); flex: none; }
 .f:hover { background: var(--control-hover); }
 .f:focus-within { box-shadow: 0 0 0 1.5px var(--accent); }
@@ -1551,7 +1552,9 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <h2>Export</h2>
         <div class="grid">
             <div class="seg wide" data-key="frame"></div>
-            <label class="f wide" data-key="exportWidth" data-min="200" data-max="12000" data-step="10" data-drag="10" data-unit="px"><span>Width</span><input /></label>
+            <div class="seg" data-key="exportDim"></div>
+            <label class="f" data-key="exportPx" data-min="100" data-max="16384" data-step="1" data-unit="px" data-noscrub="1" title="Type the size in pixels"><span>Size</span><input inputmode="numeric" /></label>
+            <div class="seg wide" data-key="exportPx"></div>
             <div class="seg wide" data-key="exportFormat"></div>
             <div class="colorrow opt wide" title="Leave the background empty so the export can be placed on anything. Not available for JPG."><span>Transparent background</span><button class="toggle" id="transToggle"></button></div>
             <div class="row wide"><button class="btn primary" id="download">Download PNG</button><button class="btn" id="copy" title="Copy a PNG to the clipboard (C)">Copy</button></div>
@@ -1716,7 +1719,8 @@ const DEFAULTS = {
     cx: 0,
     cy: 0,
     frame: "view",
-    exportWidth: 2400,
+    exportDim: "width",
+    exportPx: 2400,
     exportFormat: "png",
     exportTransparent: false,
     colorSpace: "srgb",
@@ -1732,7 +1736,7 @@ const CYCLES = {
 };
 
 const APP_VERSION = "1.8";
-const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
+const KEEP_ON_PRESET = ["frame", "exportDim", "exportPx", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
 const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridRatio", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
 
 const ICONS = {
@@ -1777,6 +1781,16 @@ const SEGMENTS = {
         { v: "start", label: "Start", icon: '<path d="M2.5 2.5h11" /><rect x="3" y="4" width="2.6" height="9" rx=".6" /><rect x="6.7" y="4" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4" width="2.6" height="7" rx=".6" />', title: "Lanes line up at the start" },
         { v: "center", label: "Center", icon: '<path d="M2.5 8h11" stroke-dasharray="1.5 1.5" /><rect x="3" y="3.5" width="2.6" height="9" rx=".6" /><rect x="6.7" y="5.5" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4.5" width="2.6" height="7" rx=".6" />', title: "Lanes are centered" },
         { v: "end", label: "End", icon: '<path d="M2.5 13.5h11" /><rect x="3" y="3" width="2.6" height="9" rx=".6" /><rect x="6.7" y="7" width="2.6" height="5" rx=".6" /><rect x="10.4" y="5" width="2.6" height="7" rx=".6" />', title: "Lanes line up at the end" }
+    ] },
+    exportDim: { items: [
+        { v: "width", label: "Width", title: "Set the width. Height follows the frame shape." },
+        { v: "height", label: "Height", title: "Set the height. Width follows the frame shape." }
+    ] },
+    exportPx: { items: [
+        { v: 1080, label: "1080", title: "1080 px, good for social posts" },
+        { v: 1920, label: "1920", title: "1920 px, full HD" },
+        { v: 3840, label: "4K", title: "3840 px, 4K" },
+        { v: 7200, label: "Print", title: "7200 px, about 24 inches at 300 dpi" }
     ] },
     exportFormat: { items: [
         { v: "png", label: "PNG", title: "Lossless, supports transparency" },
@@ -2639,15 +2653,18 @@ function exportSize() {
     const { w, h } = viewSize();
     const fr = frameRect(w, h);
     const ratio = FRAME_RATIOS[S.frame] || fr.w / fr.h;
-    let W = Math.round(S.exportWidth);
-    let H = Math.round(W / ratio);
+    const px = Math.round(S.exportPx);
+    let W = S.exportDim === "height" ? Math.round(px * ratio) : px;
+    let H = S.exportDim === "height" ? px : Math.round(px / ratio);
     const lim = Math.min(maxTexSize, 16384);
+    let limited = false;
     if (W > lim || H > lim) {
         const k = lim / Math.max(W, H);
         W = Math.floor(W * k);
         H = Math.floor(H * k);
+        limited = true;
     }
-    return { W, H, fr };
+    return { W, H, fr, limited };
 }
 
 function zoomAt(px, py, factor) {
@@ -4808,8 +4825,53 @@ function updateOverlays(w, h, fr, mats) {
     } else {
         focusEl.style.display = "none";
     }
+    $("#exportInfo").textContent = exportNote();
+}
+
+const BYTES_PER_PX = { png: 1.4, jpeg: 0.2, webp: 0.12 };
+
+function exportSharpLimit(W, H, fr) {
+    const { w, h } = viewSize();
+    const VP = cameraMats(w, h, fr).VP;
+    const ratios = [];
+    let scaled = 0;
+    const step = Math.max(1, Math.floor(order.length / 200));
+    for (let i = 0; i < order.length; i += step) {
+        const inst = order[i];
+        if (!inst.img.texW) continue;
+        const a = project(VP, inst.x - inst.w / 2, inst.y, W, H);
+        const b = project(VP, inst.x + inst.w / 2, inst.y, W, H);
+        if (!a || !b) continue;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        if (cx < 0 || cx > W || cy < 0 || cy > H) continue;
+        const bw = Math.min(S.borderWidth, Math.min(inst.w, inst.h) * 0.45);
+        const shown = Math.hypot(b.x - a.x, b.y - a.y) * Math.max(0, inst.w - 2 * bw) / inst.w;
+        ratios.push(shown / inst.img.texW);
+        if (inst.img.srcW && inst.img.texW < inst.img.srcW * 0.95) scaled++;
+    }
+    if (ratios.length < 3) return { limit: Infinity, more: false };
+    ratios.sort((x, y) => x - y);
+    const r75 = ratios[Math.floor(ratios.length * 0.75)];
+    const limit = r75 > 0 ? (S.exportDim === "height" ? H : W) * 1.4 / r75 : Infinity;
+    return { limit, more: scaled > ratios.length / 2 };
+}
+
+function exportNote() {
     const info = exportSize();
-    $("#exportInfo").textContent = "Exports " + info.W + " × " + info.H + " px" + (S.frame === "view" ? " of the whole view." : " of the framed area.");
+    const { W, H } = info;
+    const mb = W * H * BYTES_PER_PX[S.exportFormat] / 1e6;
+    const size = mb < 1 ? "under 1 MB" : "about " + (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + " MB";
+    let note = W.toLocaleString() + " × " + H.toLocaleString() + " px, " + size + ".";
+    if (info.limited) note += " Limited to the largest size this device can draw.";
+    const side = S.exportDim === "height" ? "tall" : "wide";
+    const sharp = order.length ? exportSharpLimit(W, H, info.fr) : { limit: Infinity };
+    if (sharp.limit < (S.exportDim === "height" ? H : W)) {
+        note += " Photos may look soft above about " + (Math.floor(sharp.limit / 10) * 10).toLocaleString() + " px " + side + ".";
+        if (sharp.more && S.textureSize !== "8192") note += " A higher Texture quality in Settings can help.";
+    }
+    if (W * H > (LOW_MEMORY ? 16e6 : 120e6)) note += " This may be too large for this device to download.";
+    return note;
 }
 
 function flashFocus() {
@@ -4925,7 +4987,7 @@ function exportPng() {
         const info = FORMAT_INFO[S.exportFormat] || FORMAT_INFO.png;
         c.toBlob((blob) => {
             if (!blob) {
-                toast("The image was too large for this browser to save. Try a smaller width.");
+                toast("The image was too large for this browser to save. Try a smaller size.");
                 return;
             }
             let ext = info.ext;
@@ -8050,6 +8112,14 @@ fieldEls.forEach((el) => {
     });
     el.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
+        if (el.dataset.noscrub) {
+            if (e.target !== input) {
+                e.preventDefault();
+                input.focus();
+                input.select();
+            }
+            return;
+        }
         if (document.activeElement === input && e.target === input) return;
         const ae = document.activeElement;
         if (ae && ae !== document.body && ae.tagName === "INPUT") ae.blur();
@@ -8663,6 +8733,13 @@ function applySettings(data, fromFile) {
     next.bgStops = normStops(next.bgStops) || DEFAULTS.bgStops;
     gradSel = 0;
     if (!FORMAT_INFO[next.exportFormat]) next.exportFormat = "png";
+    if (!("exportPx" in src) && typeof src.exportWidth === "number") {
+        next.exportPx = src.exportWidth;
+        next.exportDim = "width";
+    }
+    if (!(next.exportPx >= 100 && next.exportPx <= 16384)) next.exportPx = DEFAULTS.exportPx;
+    next.exportPx = Math.round(next.exportPx);
+    if (next.exportDim !== "height") next.exportDim = "width";
     const prevColor = S.colorSpace;
     S = next;
     if (prevColor !== S.colorSpace) applyColorSpace(images.length > 0);
@@ -8830,7 +8907,7 @@ function randomizeSettings() {
 }
 
 function resetSettings() {
-    const keep = { frame: S.frame, exportWidth: S.exportWidth, textureSize: S.textureSize };
+    const keep = { frame: S.frame, exportDim: S.exportDim, exportPx: S.exportPx, textureSize: S.textureSize };
     S = Object.assign({}, DEFAULTS, keep);
     autoLanes();
     layout();

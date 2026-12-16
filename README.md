@@ -37,7 +37,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 - Solid and gradient backgrounds
 - Movable light, focus blur, and grain
 - Presets and randomized settings
-- PNG, JPEG, or WebP downloads with optional transparency and Display P3 color
+- PNG, JPEG, or WebP downloads at any width or height up to 16,384 px, with size presets, optional transparency, and Display P3 color
 - Saving and loading settings files
 - Touch support for phones and tablets
 - Undo and redo, with your last session kept in the browser
