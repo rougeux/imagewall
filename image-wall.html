@@ -1389,8 +1389,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f no-pile" data-key="gap" data-min="-360" data-max="600" data-step="1" title="Space between images. Negative values make them overlap."><span>Gap</span><input /></label>
             <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <label class="f" data-key="repeat" data-min="1" data-max="30" data-step="1" data-drag="0.05" data-unit="&times;"><span>Repeat</span><input /></label>
-            <label class="f grid-only" data-key="gridW" data-min="40" data-max="4000" data-step="1" title="Box width"><span>Box W</span><input /></label>
-            <label class="f grid-only" data-key="gridH" data-min="0" data-max="4000" data-step="1" data-auto="1" title="Box height. Auto matches the typical image shape. Type 0 or auto to reset."><span>Box H</span><input /></label>
+            <label class="f grid-only" data-key="gridRatio" data-min="0.2" data-max="5" data-step="0.01" data-drag="0.005" data-auto="1" title="Box width divided by height. Auto matches the typical image shape. Type auto to reset."><span>Ratio</span><input /></label>
+            <div class="seg grid-only" data-key="gridRatio"></div>
             <label class="f lane-only not-gridx" data-key="stagger" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Stagger</span><input /></label>
             <div class="seg wide grid-only" data-key="gridFit"></div>
             <div class="seg-label wide grid-only">Arrangement</div>
@@ -1606,8 +1606,7 @@ const DEFAULTS = {
     gap: 32,
     stagger: 0,
     repeat: 1,
-    gridW: 400,
-    gridH: 0,
+    gridRatio: 1,
     gridFit: "fill",
     spread: 1,
     arcAngle: 140,
@@ -1689,7 +1688,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.6";
 const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridRatio", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1719,6 +1718,10 @@ const SEGMENTS = {
         { v: "order", label: "In order", icon: '<rect x="2" y="2" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="7" y="7" width="7" height="7" rx="1" fill="currentColor" />', title: "Later images sit on top of earlier ones" },
         { v: "reverse", label: "Reversed", icon: '<rect x="7" y="7" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor" />', title: "Earlier images sit on top of later ones" },
         { v: "random", label: "Random", icon: '<rect x="2" y="7" width="7" height="7" rx="1" /><rect x="7" y="2" width="7" height="7" rx="1" fill="currentColor" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" />', title: "Random stacking. Click again for a new random order." }
+    ] },
+    gridRatio: { items: [
+        { v: 1, label: "Square", title: "Square boxes" },
+        { v: 0, label: "Auto", title: "Boxes match the typical image shape" }
     ] },
     gridAlign: { items: [
         { v: "start", label: "Start", icon: '<path d="M2.5 2.5h11" /><rect x="3" y="4" width="2.6" height="9" rx=".6" /><rect x="6.7" y="4" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4" width="2.6" height="7" rx=".6" />', title: "Columns line up at the top" },
@@ -2704,21 +2707,25 @@ function gapValue() {
 }
 
 function crossSize() {
-    return S.layout === "grid" ? Math.max(1, S.gridW) : LANE;
+    return LANE;
 }
 
 function cellHeight(over) {
-    const gh = over && "gridH" in over ? over.gridH : S.gridH;
-    if (gh > 0) return gh;
+    return LANE / boxRatio(over);
+}
+
+function boxRatio(over) {
+    const r = over && "gridRatio" in over ? over.gridRatio : S.gridRatio;
+    if (r > 0) return clamp(r, 0.2, 5);
     const aspects = images.map((i) => i.aspect).sort((a, b) => a - b);
-    return Math.max(1, S.gridW) / (aspects[Math.floor(aspects.length / 2)] || 1);
+    return aspects[Math.floor(aspects.length / 2)] || 1;
 }
 
 function extentOf(inst, rot, cellH) {
     const a = inst.img.aspect;
     if (S.layout === "rows") return { w: LANE * a, h: LANE, along: LANE * a };
     if (S.layout === "grid") {
-        const bw = Math.max(1, S.gridW);
+        const bw = LANE;
         if (S.gridFit === "fit") {
             const fitW = a > bw / cellH ? bw : cellH * a;
             return { w: fitW, h: fitW / a, along: cellH };
@@ -3564,7 +3571,7 @@ function gridTileSpan(inst, dup) {
 }
 
 function positionGridTiles(cols, cellH, gap) {
-    const bw = Math.max(1, S.gridW);
+    const bw = LANE;
     const taken = [];
     const isFree = (r, c, k) => {
         if (c + k > cols) return false;
@@ -3615,7 +3622,7 @@ function positionGridTiles(cols, cellH, gap) {
 }
 
 function positionGridHex(cols, cellH, gap) {
-    const bw = Math.max(1, S.gridW);
+    const bw = LANE;
     const flat = bw > cellH * 1.02;
     const k = Math.sqrt(3) / 2;
     order.forEach((inst, i) => {
@@ -7742,7 +7749,7 @@ segEls.forEach((el) => {
 const colorEls = $$(".swatch[data-color]");
 
 function autoValue(key) {
-    if (key === "gridH") return Math.round(cellHeight({ gridH: 0 }));
+    if (key === "gridRatio") return Math.round(boxRatio({ gridRatio: 0 }) * 100) / 100;
     return 0;
 }
 
@@ -8495,6 +8502,12 @@ function applySettings(data, fromFile) {
     if (!["tight", "loose"].includes(next.packMethod)) next.packMethod = "tight";
     if (!["start", "center", "end"].includes(next.gridAlign)) next.gridAlign = "start";
     if (!["square", "hex"].includes(next.gridShape)) next.gridShape = "square";
+    if (!("gridRatio" in src) && typeof src.gridW === "number") {
+        const w = Math.max(1, src.gridW);
+        next.gridRatio = src.gridH > 0 ? Math.round((w / src.gridH) * 100) / 100 : 0;
+        if (next.layout === "grid" && typeof src.gap === "number") next.gap = Math.round((src.gap * LANE) / w);
+    }
+    if (!(next.gridRatio === 0 || (next.gridRatio >= 0.2 && next.gridRatio <= 5))) next.gridRatio = 1;
     next.gridTiles = ["1", "2", "3", "4"].includes(String(next.gridTiles)) ? String(next.gridTiles) : "1";
     if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
     if (!["center", "corner", "edge", "point"].includes(next.packFrom)) next.packFrom = "center";
