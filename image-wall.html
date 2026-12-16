@@ -439,24 +439,46 @@ body.panel-hidden #panel { display: none; }
 .seg svg { block-size: 16px; fill: none; inline-size: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
 .seg-label { color: var(--text-2); font-size: 11px; margin-block: 2px -2px; }
 .seg-label.spaced { margin-block: 12px 4px; }
-.invert-row { justify-content: space-between; margin-block-start: 10px; }
-.gray-row, .key-row { justify-content: space-between; margin-block-start: 6px; }
+.opts { display: grid; gap: 2px; margin-block-start: 8px; }
+.opt { min-block-size: 30px; }
+.opt > span:first-child { color: var(--text); flex: 1; }
+body:not(.fill-on) #fillSwatch { display: none; }
 .key-tol-only { margin-block-start: 6px; }
 .swatch.none { background: linear-gradient(to top right, #fff calc(50% - 1px), #e0443e calc(50% - 1px), #e0443e calc(50% + 1px), #fff calc(50% + 1px)) !important; }
 
 .toggle {
-    background: var(--control);
-    block-size: 24px;
+    --knob: 16px;
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+    block-size: 20px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 999px;
     cursor: pointer;
-    font-size: 11px;
+    flex: none;
+    inline-size: 34px;
     margin-inline-start: auto;
-    padding-inline: 8px;
+    padding: 0;
+    position: relative;
+    transition: background-color 0.15s;
 }
 
-.toggle:hover { background: var(--control-hover); }
-.toggle:disabled { color: var(--text-dis); cursor: default; }
+.toggle::before {
+    background: #ffffff;
+    block-size: var(--knob);
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    content: "";
+    inline-size: var(--knob);
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    position: absolute;
+    transition: transform 0.15s;
+}
+
+.toggle:hover { background: color-mix(in srgb, var(--text) 28%, transparent); }
+.toggle.on { background: var(--accent); }
+.toggle.on::before { transform: translateX(calc(100% - 2px)); }
+:root[data-contrast=more] .toggle { outline: 1px solid var(--text); }
+.toggle:disabled { cursor: default; opacity: 0.35; }
 .seg button:disabled { color: var(--text-dis); cursor: default; }
 
 .swatch {
@@ -1089,7 +1111,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     .seg button { block-size: 38px; font-size: 13px; }
     .seg svg { block-size: 20px; inline-size: 20px; }
     .swatch { block-size: 28px; inline-size: 28px; }
-    .mini, .toggle { block-size: 36px; font-size: 13px; padding-inline: 12px; }
+    .mini { block-size: 36px; font-size: 13px; padding-inline: 12px; }
+    .toggle { --knob: 22px; block-size: 26px; inline-size: 46px; }
     .btn { block-size: 44px; font-size: 14px; }
     .section { padding: 14px 16px 16px; }
     .section h2 { font-size: 13px; margin-block-end: 10px; }
@@ -1429,15 +1452,19 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <div class="grid">
             <label class="f" data-key="radius" data-min="0" data-max="400" data-step="1" title="Corner radius"><span>Radius</span><input /></label>
             <label class="f" data-key="borderWidth" data-min="0" data-max="120" data-step="1"><span>Border</span><input /></label>
-            <div class="colorrow wide" title="Make every image a circle or oval, whatever its size"><span>Fully round</span><button class="toggle" id="roundToggle"></button></div>
-            <div class="colorrow wide"><button class="swatch" data-color="borderColor" title="Border color"></button><span>Border color</span></div>
-            <div class="colorrow wide" title="Fill shows behind transparent parts of images"><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button><span id="fillLabel">Fill</span><button class="toggle" id="fillToggle"></button></div>
+        </div>
+        <div class="opts">
+            <div class="colorrow opt" title="Make every image a circle or oval, whatever its size"><span>Fully round</span><button class="toggle" id="roundToggle"></button></div>
+            <div class="colorrow opt" title="Color of the border around each image"><span>Border color</span><button class="swatch" data-color="borderColor" title="Border color"></button></div>
+            <div class="colorrow opt" title="Fill shows behind transparent parts of images"><span>Fill</span><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button><button class="toggle" id="fillToggle"></button></div>
         </div>
         <div class="seg-label spaced" title="How images mix with the background and with each other. Multiply and Screen have no effect when the background is transparent.">Blend</div>
         <div class="seg" data-key="imageBlend"></div>
-        <div class="colorrow wide invert-row" title="Show each image as its negative. Borders and fills are not inverted. Pair with Screen to turn dark line art on white into light lines on a dark background."><span>Invert colors</span><button class="toggle" id="invertToggle"></button></div>
-        <div class="colorrow wide gray-row" title="Show images in black and white. Borders and fills keep their colors."><span>Grayscale</span><button class="toggle" id="grayToggle"></button></div>
-        <div class="colorrow wide key-row" title="Make a plain background color around each image see-through, so only the subject shows. Images that already have transparency are left as they are. Outline fit in the Packed layout does this automatically."><span>Remove background</span><button class="toggle" id="keyToggle"></button></div>
+        <div class="opts">
+            <div class="colorrow opt" title="Show each image as its negative. Borders and fills are not inverted. Pair with Screen to turn dark line art on white into light lines on a dark background."><span>Invert colors</span><button class="toggle" id="invertToggle"></button></div>
+            <div class="colorrow opt" title="Show images in black and white. Borders and fills keep their colors."><span>Grayscale</span><button class="toggle" id="grayToggle"></button></div>
+            <div class="colorrow opt" title="Make a plain background color around each image see-through, so only the subject shows. Images that already have transparency are left as they are. Outline fit in the Packed layout does this automatically."><span>Remove background</span><button class="toggle" id="keyToggle"></button></div>
+        </div>
         <div class="grid key-tol-only">
             <label class="f wide" data-key="packTol" data-min="0" data-max="0.5" data-step="0.01" data-drag="0.002" data-scale="100" data-unit="%" title="How different a color can be from the color around the edges and still count as background"><span>Background tolerance</span><input /></label>
         </div>
@@ -1512,7 +1539,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide" data-key="frame"></div>
             <label class="f wide" data-key="exportWidth" data-min="200" data-max="12000" data-step="10" data-drag="10" data-unit="px"><span>Width</span><input /></label>
             <div class="seg wide" data-key="exportFormat"></div>
-            <div class="colorrow wide" title="Leave the background empty so the export can be placed on anything. Not available for JPG."><span>Transparent background</span><button class="toggle" id="transToggle"></button></div>
+            <div class="colorrow opt wide" title="Leave the background empty so the export can be placed on anything. Not available for JPG."><span>Transparent background</span><button class="toggle" id="transToggle"></button></div>
             <div class="row wide"><button class="btn primary" id="download">Download PNG</button><button class="btn" id="copy" title="Copy a PNG to the clipboard (C)">Copy</button></div>
         </div>
         <p class="note" id="exportInfo"></p>
@@ -7768,6 +7795,18 @@ function fmt(el, v) {
     return (Math.round(v * scale * 10 ** decimals) / 10 ** decimals).toFixed(decimals).replace(/\.0+$/, "") + (el.dataset.unit || "");
 }
 
+function setSwitch(sel, on) {
+    const el = $(sel);
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-checked", on ? "true" : "false");
+}
+
+$$(".toggle").forEach((el) => {
+    el.setAttribute("role", "switch");
+    const label = el.parentElement.querySelector("span");
+    if (label) el.setAttribute("aria-label", label.textContent);
+});
+
 function updateUI() {
     fieldEls.forEach((el) => {
         const input = el.querySelector("input");
@@ -7783,12 +7822,14 @@ function updateUI() {
     $("#fillSwatch").classList.toggle("none", !S.fillOn);
     document.body.classList.toggle("light-enabled", S.lightOn);
     $("#lightToggle").textContent = S.lightOn ? "Turn off" : "Turn on";
-    $("#transToggle").textContent = S.exportTransparent ? "On" : "Off";
-    $("#invertToggle").textContent = S.imageInvert ? "On" : "Off";
-    $("#roundToggle").textContent = S.roundAll ? "On" : "Off";
+    setSwitch("#transToggle", S.exportTransparent);
+    setSwitch("#invertToggle", S.imageInvert);
+    setSwitch("#roundToggle", S.roundAll);
     document.body.classList.toggle("round-all", S.roundAll);
-    $("#grayToggle").textContent = S.imageGray ? "On" : "Off";
-    $("#keyToggle").textContent = S.imageKey ? "On" : "Off";
+    setSwitch("#grayToggle", S.imageGray);
+    setSwitch("#keyToggle", S.imageKey);
+    setSwitch("#fillToggle", S.fillOn);
+    document.body.classList.toggle("fill-on", S.fillOn);
     document.body.classList.toggle("keying", keyingActive());
     $("#transToggle").disabled = S.exportFormat === "jpeg";
     $("#download").textContent = (useShare ? "Save or share " : "Download ") + FORMAT_INFO[S.exportFormat].label;
@@ -7813,7 +7854,6 @@ function updateUI() {
     document.body.classList.toggle("bg-conic", S.bgType === "conic");
     updateGradUI();
     updateContrast();
-    $("#fillToggle").textContent = S.fillOn ? "Remove fill" : "Add fill";
     colorEls.forEach((el) => {
         el.style.background = S[el.dataset.color];
     });
