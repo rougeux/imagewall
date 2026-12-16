@@ -603,7 +603,9 @@ body.bg-grad .seg[data-key=bgType] { margin-block-end: 12px; }
 .gb-tools { display: flex; gap: 2px; margin-inline-start: auto; }
 .gb-tools .tb { block-size: 26px; inline-size: 26px; justify-content: center; padding: 0; }
 #stopSwatch { block-size: 22px; inline-size: 22px; }
-body:not(.layout-grid) .grid-only { display: none; }
+body:not(.layout-grid) .grid-only, body.layout-grid .not-grid, body.grid-tiled .grid-align, body.grid-hex .grid-align, body.grid-hex .not-hex { display: none; }
+body.layout-grid.grid-hex .not-gridx, body.layout-grid.grid-tiled .not-gridx { display: none; }
+body:not(.sizes-reroll) #rerollSizes { display: none; }
 body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layout-packed .cols-only { display: none; }
 body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, body:not(.pack-min) .pack-min-only { display: none; }
 body:not(.pack-varied) .pack-varied-only, body:not(.pack-loose) .pack-loose-only, body:not(.keying) .key-tol-only { display: none; }
@@ -1385,11 +1387,15 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide" data-key="layout"></div>
             <label class="f cols-only" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span>Lanes</span><input /></label>
             <label class="f no-pile" data-key="gap" data-min="-360" data-max="600" data-step="1" title="Space between images. Negative values make them overlap."><span>Gap</span><input /></label>
-            <label class="f lane-only" data-key="stagger" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Stagger</span><input /></label>
+            <label class="f lane-only not-gridx" data-key="stagger" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Stagger</span><input /></label>
             <label class="f" data-key="repeat" data-min="1" data-max="30" data-step="1" data-drag="0.05" data-unit="&times;"><span>Repeat</span><input /></label>
             <label class="f grid-only" data-key="gridW" data-min="40" data-max="4000" data-step="1" title="Box width"><span>Box W</span><input /></label>
             <label class="f grid-only" data-key="gridH" data-min="0" data-max="4000" data-step="1" data-auto="1" title="Box height. Auto matches the typical image shape. Type 0 or auto to reset."><span>Box H</span><input /></label>
             <div class="seg wide grid-only" data-key="gridFit"></div>
+            <div class="seg-label wide grid-only">Arrangement</div>
+            <div class="seg wide grid-only" data-key="gridShape"></div>
+            <div class="seg-label wide grid-only not-hex">Tile sizes</div>
+            <div class="seg wide grid-only not-hex" data-key="gridTiles"></div>
             <label class="f pile-only" data-key="spread" data-min="0.2" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How loosely the images are piled"><span>Spread</span><input /></label>
             <div class="seg-label wide packed-only">Packing</div>
             <div class="seg wide packed-only" data-key="packMethod"></div>
@@ -1407,12 +1413,13 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide packed-only" data-key="packSize"></div>
             <label class="f packed-only pack-min-only" data-key="packMin" data-min="0.05" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How small the smallest image can be, compared with the largest"><span>Smallest</span><input /></label>
             <label class="f arcs-only" data-key="arcAngle" data-min="10" data-max="360" data-step="1" data-drag="0.5" data-unit="&deg;" title="How far each arc sweeps around. 360&deg; makes full rings."><span>Arc angle</span><input /></label>
-            <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
-            <div class="seg wide lane-only" data-key="laneAlign"></div>
+            <label class="f not-packed not-gridx" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
+            <div class="seg wide lane-only not-grid" data-key="laneAlign"></div>
+            <div class="seg wide grid-only grid-align" data-key="gridAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
             <div class="seg wide overlap-only" data-key="stacking"></div>
             <button class="btn wide pile-only" id="reroll" title="New random positions and rotations">Randomize positions</button>
-            <button class="btn wide packed-only pack-varied-only" id="rerollSizes" title="New random sizes">Randomize sizes</button>
+            <button class="btn wide" id="rerollSizes" title="New random sizes">Randomize sizes</button>
             <button class="btn wide not-pile not-packed rot-only" id="rerollRot" title="New random rotations">Randomize rotations</button>
         </div>
     </div>
@@ -1618,6 +1625,9 @@ const DEFAULTS = {
     stackSeed: 1,
     rotation: 0,
     laneAlign: "center",
+    gridAlign: "start",
+    gridTiles: "1",
+    gridShape: "square",
     seed: 1,
     lightOn: false,
     lightX: 0,
@@ -1679,7 +1689,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.6";
 const KEEP_ON_PRESET = ["frame", "exportWidth", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridW", "gridH", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1710,6 +1720,11 @@ const SEGMENTS = {
         { v: "reverse", label: "Reversed", icon: '<rect x="7" y="7" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor" />', title: "Earlier images sit on top of later ones" },
         { v: "random", label: "Random", icon: '<rect x="2" y="7" width="7" height="7" rx="1" /><rect x="7" y="2" width="7" height="7" rx="1" fill="currentColor" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" />', title: "Random stacking. Click again for a new random order." }
     ] },
+    gridAlign: { items: [
+        { v: "start", label: "Start", icon: '<path d="M2.5 2.5h11" /><rect x="3" y="4" width="2.6" height="9" rx=".6" /><rect x="6.7" y="4" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4" width="2.6" height="7" rx=".6" />', title: "Columns line up at the top" },
+        { v: "center", label: "Center", icon: '<path d="M2.5 8h11" stroke-dasharray="1.5 1.5" /><rect x="3" y="3.5" width="2.6" height="9" rx=".6" /><rect x="6.7" y="5.5" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4.5" width="2.6" height="7" rx=".6" />', title: "Columns are centered" },
+        { v: "end", label: "End", icon: '<path d="M2.5 13.5h11" /><rect x="3" y="3" width="2.6" height="9" rx=".6" /><rect x="6.7" y="7" width="2.6" height="5" rx=".6" /><rect x="10.4" y="5" width="2.6" height="7" rx=".6" />', title: "Columns line up at the bottom" }
+    ] },
     laneAlign: { items: [
         { v: "start", label: "Start", icon: '<path d="M2.5 2.5h11" /><rect x="3" y="4" width="2.6" height="9" rx=".6" /><rect x="6.7" y="4" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4" width="2.6" height="7" rx=".6" />', title: "Lanes line up at the start" },
         { v: "center", label: "Center", icon: '<path d="M2.5 8h11" stroke-dasharray="1.5 1.5" /><rect x="3" y="3.5" width="2.6" height="9" rx=".6" /><rect x="6.7" y="5.5" width="2.6" height="5" rx=".6" /><rect x="10.4" y="4.5" width="2.6" height="7" rx=".6" />', title: "Lanes are centered" },
@@ -1723,6 +1738,16 @@ const SEGMENTS = {
     colorSpace: { items: [
         { v: "srgb", label: "sRGB", title: "Standard color, safest for the web" },
         { v: "p3", label: "Display P3", title: "Wide color for screenshots from recent Macs and phones" }
+    ] },
+    gridShape: { items: [
+        { v: "square", label: "Square", icon: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".6" /><rect x="9" y="2.5" width="4.5" height="4.5" rx=".6" /><rect x="2.5" y="9" width="4.5" height="4.5" rx=".6" /><rect x="9" y="9" width="4.5" height="4.5" rx=".6" />', title: "Rows and columns line up" },
+        { v: "hex", label: "Hex", icon: '<circle cx="5" cy="4.5" r="2.4" /><circle cx="11" cy="4.5" r="2.4" /><circle cx="8" cy="9.7" r="2.4" /><circle cx="2" cy="9.7" r="2.4" opacity=".45" /><circle cx="14" cy="9.7" r="2.4" opacity=".45" />', title: "Every other row shifts by half a box, so circles and hexagons nest together" }
+    ] },
+    gridTiles: { items: [
+        { v: "1", label: "Uniform", title: "Every image gets one box" },
+        { v: "2", label: "2\u00d7", title: "Some images span 2 \u00d7 2 boxes" },
+        { v: "3", label: "3\u00d7", title: "Some images span up to 3 \u00d7 3 boxes" },
+        { v: "4", label: "4\u00d7", title: "Some images span up to 4 \u00d7 4 boxes" }
     ] },
     gridFit: { items: [
         { v: "fill", label: "Fill box", icon: '<rect x="2.5" y="3.5" width="11" height="9" rx="1" /><path d="M2.5 9.5l3-3 3 3 2-2 3 3" />', title: "Images fill the box and are cropped" },
@@ -3520,6 +3545,106 @@ function positionFree(n, gap) {
     });
 }
 
+function gridTileSpan(inst, dup) {
+    const max = +S.gridTiles;
+    if (max < 2) return 1;
+    const r = mulberry(hashStr(inst.img.uid + "#tile" + dup) ^ Math.imul(S.seed, 2654435761));
+    const roll = r();
+    const odds = [0, 0, 0.16, 0.07, 0.035];
+    let span = 1;
+    let acc = 0;
+    for (let k = max; k >= 2; k--) {
+        acc += odds[k];
+        if (roll < acc) {
+            span = k;
+            break;
+        }
+    }
+    return span;
+}
+
+function positionGridTiles(cols, cellH, gap) {
+    const bw = Math.max(1, S.gridW);
+    const taken = [];
+    const isFree = (r, c, k) => {
+        if (c + k > cols) return false;
+        for (let y = r; y < r + k; y++) {
+            const row = taken[y];
+            if (!row) continue;
+            for (let x = c; x < c + k; x++) if (row[x]) return false;
+        }
+        return true;
+    };
+    const dupCount = new Map();
+    let firstRow = 0;
+    order.forEach((inst) => {
+        const dup = dupCount.get(inst.img) || 0;
+        dupCount.set(inst.img, dup + 1);
+        const k = Math.min(cols, gridTileSpan(inst, dup));
+        const full = (y) => {
+            const row = taken[y];
+            if (!row) return false;
+            for (let x = 0; x < cols; x++) if (!row[x]) return false;
+            return true;
+        };
+        while (full(firstRow)) firstRow++;
+        let r = firstRow;
+        let c = 0;
+        search: for (;; r++) {
+            for (c = 0; c < cols; c++) if (isFree(r, c, k)) break search;
+        }
+        for (let y = r; y < r + k; y++) {
+            taken[y] = taken[y] || [];
+            for (let x = c; x < c + k; x++) taken[y][x] = 1;
+        }
+        const w = k * bw + (k - 1) * gap;
+        const h = k * cellH + (k - 1) * gap;
+        let tw = w;
+        let th = h;
+        if (S.gridFit === "fit") {
+            const a = inst.img.aspect || 1;
+            tw = a > w / h ? w : h * a;
+            th = tw / a;
+        }
+        inst.tx = c * (bw + gap) + w / 2;
+        inst.ty = -(r * (cellH + gap) + h / 2);
+        inst.tw = tw;
+        inst.th = th;
+        inst.ta = 0;
+    });
+}
+
+function positionGridHex(cols, cellH, gap) {
+    const bw = Math.max(1, S.gridW);
+    const flat = bw > cellH * 1.02;
+    const k = Math.sqrt(3) / 2;
+    order.forEach((inst, i) => {
+        const row = Math.floor(i / cols);
+        const col = i % cols;
+        let x;
+        let y;
+        if (flat) {
+            x = col * (bw + gap) * 0.75;
+            y = row * (cellH + gap) + (col % 2 ? (cellH + gap) / 2 : 0);
+        } else {
+            x = col * (bw + gap) + (row % 2 ? (bw + gap) / 2 : 0);
+            y = row * (bw + gap) * k;
+        }
+        let tw = bw;
+        let th = cellH;
+        if (S.gridFit === "fit") {
+            const a = inst.img.aspect || 1;
+            tw = a > bw / cellH ? bw : cellH * a;
+            th = tw / a;
+        }
+        inst.tx = x + bw / 2;
+        inst.ty = -(y + cellH / 2);
+        inst.tw = tw;
+        inst.th = th;
+        inst.ta = 0;
+    });
+}
+
 function layout(reflow = false) {
     const n = order.length;
     if (!n) {
@@ -3580,7 +3705,12 @@ function layout(reflow = false) {
         inst.ta = (inst.rot ? Math.PI / 2 : 0) + jitter(inst);
         stacks[l] += e.along + gap;
     });
-    const alignF = S.laneAlign === "start" ? 0 : S.laneAlign === "end" ? 1 : 0.5;
+    const hex = !free && S.layout === "grid" && S.gridShape === "hex";
+    const tiled = !free && !hex && S.layout === "grid" && +S.gridTiles > 1;
+    if (hex) positionGridHex(lanes, cellH, gap);
+    if (tiled) positionGridTiles(lanes, cellH, gap);
+    const align = S.layout === "grid" ? S.gridAlign : S.laneAlign;
+    const alignF = tiled || hex ? 0 : align === "start" ? 0 : align === "end" ? 1 : 0.5;
     const maxLen = Math.max(...stacks);
     const laneShift = stacks.map((len) => (maxLen - len) * alignF);
     if (!free && alignF) order.forEach((inst) => {
@@ -7592,7 +7722,7 @@ segEls.forEach((el) => {
         const b = document.createElement("button");
         b.dataset.v = it.v;
         if (it.title) b.dataset.tip = it.title;
-        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "stacking");
+        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "gridAlign" || el.dataset.key === "gridShape" || el.dataset.key === "stacking");
         b.innerHTML = (it.icon ? '<svg viewBox="0 0 16 16">' + it.icon + "</svg>" : "") + (showLabel ? '<span style="margin-inline-start:' + (it.icon ? 5 : 0) + 'px">' + it.label + "</span>" : "");
         b.addEventListener("click", () => {
             if (el.dataset.key === "stacking" && it.v === "random" && S.stacking === "random") {
@@ -7650,6 +7780,9 @@ function updateUI() {
     document.body.classList.toggle("pack-point", S.packFrom === "point");
     document.body.classList.toggle("pack-min", S.packSize !== "uniform");
     document.body.classList.toggle("pack-varied", S.packSize === "varied");
+    document.body.classList.toggle("grid-hex", S.gridShape === "hex");
+    document.body.classList.toggle("grid-tiled", S.gridShape !== "hex" && +S.gridTiles > 1);
+    document.body.classList.toggle("sizes-reroll", (S.layout === "packed" && S.packSize === "varied") || (S.layout === "grid" && S.gridShape !== "hex" && +S.gridTiles > 1));
     document.body.classList.toggle("pack-loose", S.packMethod === "loose");
     document.body.classList.toggle("pack-outline", S.packFit === "outline");
     document.body.classList.toggle("has-rotation", S.rotation > 0);
@@ -8356,6 +8489,9 @@ function applySettings(data, fromFile) {
     if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
     if (!["square", "rect", "circle"].includes(next.packShape)) next.packShape = "square";
     if (!["tight", "loose"].includes(next.packMethod)) next.packMethod = "tight";
+    if (!["start", "center", "end"].includes(next.gridAlign)) next.gridAlign = "start";
+    if (!["square", "hex"].includes(next.gridShape)) next.gridShape = "square";
+    next.gridTiles = ["1", "2", "3", "4"].includes(String(next.gridTiles)) ? String(next.gridTiles) : "1";
     if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
     if (!["center", "corner", "edge", "point"].includes(next.packFrom)) next.packFrom = "center";
     if (!["uniform", "original", "varied", "order"].includes(next.packSize)) next.packSize = "uniform";

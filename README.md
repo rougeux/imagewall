@@ -20,6 +20,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 
 - Smooth with hundreds of images
 - Columns, rows, alternating, grid, pile, spiral, arc, and packed layouts
+- Grid with square or hexagonal arrangement, and optional larger tiles up to 4 × 4
 - Packing into a square, rectangle, or circle:
   - Tight packing fills the shape edge to edge with even gaps
   - Loose packing keeps the sizes you pick and can pack by each image's outline, using transparency or a plain background
