@@ -20,7 +20,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 
 - Smooth with hundreds of images
 - Columns, rows, alternating, grid, pile, spiral, arc, and packed layouts
-- Grid with square or hexagonal arrangement, and optional larger tiles up to 4 × 4
+- Grid with square or hexagonal arrangement, any box ratio, and optional larger tiles up to 4 × 4
 - Packing into a square, rectangle, or circle:
   - Tight packing fills the shape edge to edge with even gaps
   - Loose packing keeps the sizes you pick and can pack by each image's outline, using transparency or a plain background
@@ -30,7 +30,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
 - Sorting by name, size, and several color methods
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
-- Rounded corners, borders, fills, and shadows
+- Rounded or fully round corners, borders, fills, and shadows
 - Multiply and Screen blend modes, color inversion, and grayscale
 - Remove plain backgrounds from images, with adjustable tolerance
 - Info panel for spot-checking selected images: name, dimensions, file size, type, background, and colors
