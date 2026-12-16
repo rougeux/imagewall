@@ -1413,7 +1413,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide packed-only" data-key="packSize"></div>
             <label class="f packed-only pack-min-only" data-key="packMin" data-min="0.05" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How small the smallest image can be, compared with the largest"><span>Smallest</span><input /></label>
             <label class="f arcs-only" data-key="arcAngle" data-min="10" data-max="360" data-step="1" data-drag="0.5" data-unit="&deg;" title="How far each arc sweeps around. 360&deg; makes full rings."><span>Arc angle</span><input /></label>
-            <label class="f not-packed not-gridx" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
+            <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <div class="seg wide lane-only not-grid" data-key="laneAlign"></div>
             <div class="seg wide grid-only grid-align" data-key="gridAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
@@ -1741,7 +1741,7 @@ const SEGMENTS = {
     ] },
     gridShape: { items: [
         { v: "square", label: "Square", icon: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".6" /><rect x="9" y="2.5" width="4.5" height="4.5" rx=".6" /><rect x="2.5" y="9" width="4.5" height="4.5" rx=".6" /><rect x="9" y="9" width="4.5" height="4.5" rx=".6" />', title: "Rows and columns line up" },
-        { v: "hex", label: "Hex", icon: '<circle cx="5" cy="4.5" r="2.4" /><circle cx="11" cy="4.5" r="2.4" /><circle cx="8" cy="9.7" r="2.4" /><circle cx="2" cy="9.7" r="2.4" opacity=".45" /><circle cx="14" cy="9.7" r="2.4" opacity=".45" />', title: "Every other row shifts by half a box, so circles and hexagons nest together" }
+        { v: "hex", label: "Hex", icon: '<circle cx="5.65" cy="5.4" r="2.2" /><circle cx="10.35" cy="5.4" r="2.2" /><circle cx="3.3" cy="9.9" r="2.2" /><circle cx="8" cy="9.9" r="2.2" /><circle cx="12.7" cy="9.9" r="2.2" />', title: "Every other row shifts by half a box, so circles and hexagons nest together" }
     ] },
     gridTiles: { items: [
         { v: "1", label: "Uniform", title: "Every image gets one box" },
@@ -3709,6 +3709,10 @@ function layout(reflow = false) {
     const tiled = !free && !hex && S.layout === "grid" && +S.gridTiles > 1;
     if (hex) positionGridHex(lanes, cellH, gap);
     if (tiled) positionGridTiles(lanes, cellH, gap);
+    if ((hex || tiled) && S.rotation) {
+        dupCount.clear();
+        order.forEach((inst) => { inst.ta = jitter(inst); });
+    }
     const align = S.layout === "grid" ? S.gridAlign : S.laneAlign;
     const alignF = tiled || hex ? 0 : align === "start" ? 0 : align === "end" ? 1 : 0.5;
     const maxLen = Math.max(...stacks);
