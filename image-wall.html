@@ -324,7 +324,12 @@ body:not(.legacy-folder) .folder-note { display: none; }
 .menu .mlabel { color: var(--text-2); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; padding: 8px 10px 4px; text-transform: uppercase; }
 .menu hr { border: 0; border-block-start: 1px solid var(--line-2); margin: 4px 6px; }
 #presetMenu { min-inline-size: 300px; }
-#sortMenu { min-inline-size: 330px; }
+#sortMenu { inline-size: 340px; }
+#sortMenu .sorttabs { margin: 4px 4px 6px; }
+#sortMenu:not([data-tab=color]) [data-page=color], #sortMenu:not([data-tab=similar]) [data-page=similar], #sortMenu:not([data-tab=file]) [data-page=file] { display: none; }
+.sortrow { align-items: center; display: flex; gap: 6px; padding-inline-end: 10px; }
+.sortrow .sorti { flex: 1; min-inline-size: 0; }
+.sortrow .swatch { block-size: 22px; inline-size: 22px; }
 
 .menu button.sorti {
     block-size: auto;
@@ -1227,23 +1232,30 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             </button>
             <div class="menu" id="sortMenu">
                 <button class="sorti" data-sort="reverse"><svg class="mi" viewBox="0 0 34 22" data-icon="reverse"></svg><span class="mt">Reverse current order<small>Flips the arrangement end to end</small></span></button>
-                <hr />
-                <div class="mlabel">File</div>
-                <button class="sorti" data-sort="name"><svg class="mi" viewBox="0 0 34 22" data-icon="name"></svg><span class="mt">Name, A to Z</span></button>
-                <button class="sorti" data-sort="name-desc"><svg class="mi" viewBox="0 0 34 22" data-icon="name-desc"></svg><span class="mt">Name, Z to A</span></button>
-                <button class="sorti" data-sort="size"><svg class="mi" viewBox="0 0 34 22" data-icon="size"></svg><span class="mt">File size, smallest first</span></button>
-                <button class="sorti" data-sort="size-desc"><svg class="mi" viewBox="0 0 34 22" data-icon="size-desc"></svg><span class="mt">File size, largest first</span></button>
-                <hr />
-                <div class="mlabel">Color, in one line</div>
-                <button class="sorti" data-sort="hue"><svg class="mi" viewBox="0 0 34 22" data-icon="hue"></svg><span class="mt">Hue<small>Rainbow order of each image's overall color. Mostly gray images go last, light to dark.</small></span></button>
-                <button class="sorti" data-sort="brightness"><svg class="mi" viewBox="0 0 34 22" data-icon="brightness"></svg><span class="mt">Brightness<small>Lightest to darkest, by average lightness.</small></span></button>
-                <button class="sorti" data-sort="hilbert"><svg class="mi" viewBox="0 0 34 22" data-icon="hilbert"></svg><span class="mt">Hilbert curve<small>Walks a space-filling curve through color space, so similar colors stay together.</small></span></button>
-                <button class="sorti" data-sort="chain"><svg class="mi" viewBox="0 0 34 22" data-icon="chain"></svg><span class="mt">Nearest neighbor<small>Starts with the lightest image and always picks the closest match next.</small></span></button>
-                <hr />
-                <div class="mlabel">Color, as a 2D map</div>
-                <button class="sorti" data-sort="huegrid"><svg class="mi" viewBox="0 0 34 22" data-icon="huegrid"></svg><span class="mt">Hue &times; brightness<small>Lanes step through the rainbow, and each lane runs light to dark.</small></span></button>
-                <button class="sorti" data-sort="pca"><svg class="mi" viewBox="0 0 34 22" data-icon="pca"></svg><span class="mt">Principal axes<small>The two strongest color trends in your images become the two directions.</small></span></button>
-                <button class="sorti" data-sort="som"><svg class="mi" viewBox="0 0 34 22" data-icon="som"></svg><span class="mt">Similarity map<small>Groups similar images into neighborhoods that blend into each other.</small></span></button>
+                <div class="seg sorttabs" role="tablist"><button data-tab="color" role="tab">Color</button><button data-tab="similar" role="tab">Similarity</button><button data-tab="file" role="tab">File</button></div>
+                <div class="sortpage" data-page="color">
+                    <button class="sorti" data-sort="hue"><svg class="mi" viewBox="0 0 34 22" data-icon="hue"></svg><span class="mt">Hue<small>Rainbow order of each image's overall color. Mostly gray images go last.</small></span></button>
+                    <button class="sorti" data-sort="accent"><svg class="mi" viewBox="0 0 34 22" data-icon="accent"></svg><span class="mt">Accent hue<small>Rainbow order of each image's standout color, so a red door on a gray street counts as red.</small></span></button>
+                    <button class="sorti" data-sort="brightness"><svg class="mi" viewBox="0 0 34 22" data-icon="brightness"></svg><span class="mt">Brightness<small>Lightest to darkest.</small></span></button>
+                    <button class="sorti" data-sort="vivid"><svg class="mi" viewBox="0 0 34 22" data-icon="vivid"></svg><span class="mt">Colorfulness<small>Most vivid first, fading to muted and gray.</small></span></button>
+                    <button class="sorti" data-sort="warm"><svg class="mi" viewBox="0 0 34 22" data-icon="warm"></svg><span class="mt">Warm to cool<small>Reds and oranges, through neutrals, to blues.</small></span></button>
+                    <div class="sortrow"><button class="sorti" data-sort="closest"><svg class="mi" viewBox="0 0 34 22" data-icon="closest"></svg><span class="mt">Closest to a color<small>Nearest matches first. Pick the color with the swatch.</small></span></button><button class="swatch" data-color="sortColor" id="sortSwatch" title="Color to match"></button></div>
+                    <button class="sorti" data-sort="huegrid"><svg class="mi" viewBox="0 0 34 22" data-icon="huegrid"></svg><span class="mt">Hue &times; brightness<small>Lanes step through the rainbow, and each lane runs light to dark.</small></span></button>
+                </div>
+                <div class="sortpage" data-page="similar">
+                    <div class="mlabel">In one line</div>
+                    <button class="sorti" data-sort="hilbert"><svg class="mi" viewBox="0 0 34 22" data-icon="hilbert"></svg><span class="mt">Hilbert curve<small>Walks a space-filling curve through color space, so similar colors stay together.</small></span></button>
+                    <button class="sorti" data-sort="chain"><svg class="mi" viewBox="0 0 34 22" data-icon="chain"></svg><span class="mt">Nearest neighbor<small>Starts with the lightest image and always picks the closest match next.</small></span></button>
+                    <div class="mlabel">As a 2D map</div>
+                    <button class="sorti" data-sort="pca"><svg class="mi" viewBox="0 0 34 22" data-icon="pca"></svg><span class="mt">Principal axes<small>The two strongest color trends in your images become the two directions.</small></span></button>
+                    <button class="sorti" data-sort="som"><svg class="mi" viewBox="0 0 34 22" data-icon="som"></svg><span class="mt">Similarity map<small>Groups similar images into neighborhoods that blend into each other.</small></span></button>
+                </div>
+                <div class="sortpage" data-page="file">
+                    <button class="sorti" data-sort="name"><svg class="mi" viewBox="0 0 34 22" data-icon="name"></svg><span class="mt">Name, A to Z</span></button>
+                    <button class="sorti" data-sort="name-desc"><svg class="mi" viewBox="0 0 34 22" data-icon="name-desc"></svg><span class="mt">Name, Z to A</span></button>
+                    <button class="sorti" data-sort="size"><svg class="mi" viewBox="0 0 34 22" data-icon="size"></svg><span class="mt">File size, smallest first</span></button>
+                    <button class="sorti" data-sort="size-desc"><svg class="mi" viewBox="0 0 34 22" data-icon="size-desc"></svg><span class="mt">File size, largest first</span></button>
+                </div>
             </div>
         </div>
         <div class="menuwrap">
@@ -1666,6 +1678,7 @@ const DEFAULTS = {
     lightColor: "#fff3df",
     radius: 12,
     roundAll: false,
+    sortColor: "#2f7de1",
     borderWidth: 0,
     borderColor: "#ffffff",
     fillColor: "#ffffff",
@@ -3882,6 +3895,37 @@ function hilbertIndex3(x, y, z, bits) {
     return h;
 }
 
+function accentKey(inst) {
+    const c = colorOf(inst);
+    if (c.chroma > 12) return c.hue + (100 - c.accent[0]) * 0.02;
+    return 1000 + (100 - c.avg[0]);
+}
+
+function vividKey(inst) {
+    const c = colorOf(inst);
+    return c.vivid !== undefined ? c.vivid : Math.hypot(c.avg[1], c.avg[2]);
+}
+
+function warmKey(inst) {
+    const c = colorOf(inst);
+    const t = 55 * DEG;
+    const proj = (v) => v[1] * Math.cos(t) + v[2] * Math.sin(t);
+    return proj(c.avg) * 0.75 + proj(c.accent) * 0.25;
+}
+
+function closestKey(target) {
+    return (inst) => {
+        const c = colorOf(inst);
+        const d = (v) => Math.hypot(v[0] - target[0], v[1] - target[1], v[2] - target[2]);
+        if (!c.pal) return d(c.avg);
+        let best = d(c.avg) + 12;
+        c.pal.forEach((v) => {
+            if (v[3] >= 0.06) best = Math.min(best, d(v) + 30 * (1 - v[3]));
+        });
+        return best;
+    };
+}
+
 function hilbertKey(inst) {
     const c = colorOf(inst).avg;
     const q = (v) => clamp(Math.round(v * 255), 0, 255);
@@ -4125,6 +4169,15 @@ function sortBy(kind) {
         else if (kind === "size-desc") sorted = list.sort((a, b) => sizeOf(b) - sizeOf(a) || byName(a, b));
         else if (kind === "hue") sorted = list.sort((a, b) => hueKey(a) - hueKey(b));
         else if (kind === "brightness") sorted = list.sort((a, b) => colorOf(b).avg[0] - colorOf(a).avg[0]);
+        else if (kind === "accent") sorted = list.sort((a, b) => accentKey(a) - accentKey(b));
+        else if (kind === "vivid") sorted = list.sort((a, b) => vividKey(b) - vividKey(a));
+        else if (kind === "warm") sorted = list.sort((a, b) => warmKey(b) - warmKey(a));
+        else if (kind === "closest") {
+            const rgb = hexToRgb(S.sortColor);
+            const key = closestKey(srgbToLab(rgb[0] * 255, rgb[1] * 255, rgb[2] * 255));
+            const keys = new Map(list.map((i) => [i, key(i)]));
+            sorted = list.sort((a, b) => keys.get(a) - keys.get(b));
+        }
         else if (kind === "hilbert") sorted = list.sort((a, b) => hilbertKey(a) - hilbertKey(b));
         else if (kind === "chain") sorted = chainOrder(list);
         else return;
@@ -5192,6 +5245,11 @@ function computeColor(img, tw, th) {
         for (let k = 0; k < 3; k++) avg[k] += p[k] * p[3];
     });
     for (let k = 0; k < 3; k++) avg[k] /= tw0;
+    let vivid = 0;
+    px.forEach((p) => {
+        vivid += Math.hypot(p[1], p[2]) * p[3];
+    });
+    vivid /= tw0;
     const sorted = px.slice().sort((a, b) => a[0] - b[0]);
     const K = Math.min(4, px.length);
     let cents = Array.from({ length: K }, (_, i) => sorted[Math.floor((i + 0.5) / K * sorted.length)].slice(0, 3));
@@ -5237,7 +5295,9 @@ function computeColor(img, tw, th) {
         chroma: accent >= 0 ? Math.hypot(ac[1], ac[2]) : 0,
         hue: (Math.atan2(ac[2], ac[1]) * 180 / Math.PI + 360 - 20) % 360,
         avgChroma: Math.hypot(avg[1], avg[2]),
-        avgHue: (Math.atan2(avg[2], avg[1]) * 180 / Math.PI + 360 - 20) % 360
+        avgHue: (Math.atan2(avg[2], avg[1]) * 180 / Math.PI + 360 - 20) % 360,
+        vivid,
+        pal: cents.map((c, j) => [c[0], c[1], c[2], groups[j].w / tw0])
     };
 }
 
@@ -8268,6 +8328,11 @@ if (window.EyeDropper) {
 colorEls.forEach((el) => {
     el.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (el.id === "sortSwatch") {
+            $("#sortMenu").classList.remove("show");
+            openPicker($("#sortBtn"));
+            return;
+        }
         openPicker(el);
     });
 });
@@ -8557,6 +8622,7 @@ function applySettings(data, fromFile) {
         next.gridRatio = src.gridH > 0 ? Math.round((w / src.gridH) * 100) / 100 : 0;
         if (next.layout === "grid" && typeof src.gap === "number") next.gap = Math.round((src.gap * LANE) / w);
     }
+    if (!/^#[0-9a-f]{6}$/i.test(next.sortColor)) next.sortColor = DEFAULTS.sortColor;
     if (!(next.gridRatio === 0 || (next.gridRatio >= 0.2 && next.gridRatio <= 5))) next.gridRatio = 1;
     next.gridTiles = ["1", "2", "3", "4"].includes(String(next.gridTiles)) ? String(next.gridTiles) : "1";
     if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
@@ -9603,6 +9669,10 @@ function sortIcon(kind) {
         return '<g transform="translate(4 0) scale(1.15 1)">' + out + "</g>";
     }
     if (kind === "hue") return gridIcon(7, 1, (c) => (c === 6 ? "#a3a39e" : hsl(c * 50, 70, 55)));
+    if (kind === "accent") return gridIcon(7, 1, (c) => (c === 6 ? "#a3a39e" : hsl(c * 50, 25, 62))) + [0, 1, 2, 3, 4, 5].map((c) => '<rect x="' + (c * 34 / 7 + 1.6) + '" y="7.5" width="' + (34 / 7 - 3.2) + '" height="7" rx="1" fill="' + hsl(c * 50, 85, 50) + '" />').join("");
+    if (kind === "vivid") return gridIcon(7, 1, (c) => hsl(205, 90 - c * 14, 52 + c * 2));
+    if (kind === "warm") return gridIcon(7, 1, (c) => ["#e2553a", "#ec8a3c", "#e9b95c", "#c8c4bb", "#8fb3c9", "#4f86c6", "#3b5fb8"][c]);
+    if (kind === "closest") return gridIcon(7, 1, (c) => hsl(215, 75 - c * 9, 50 + c * 6)) + '<circle cx="2.9" cy="11" r="1.6" fill="#ffffff" />';
     if (kind === "brightness") return gridIcon(7, 1, (c) => hsl(30, 6, 96 - c * 14)) + '<rect x="0.5" y="0.5" width="33" height="21" rx="1.5" fill="none" stroke="currentColor" stroke-opacity="0.25" />';
     if (kind === "hilbert") {
         const pts = [[0, 3], [0, 2], [1, 2], [1, 3], [2, 3], [3, 3], [3, 2], [2, 2], [2, 1], [3, 1], [3, 0], [2, 0], [1, 0], [1, 1], [0, 1], [0, 0]];
@@ -9725,7 +9795,40 @@ $("#sortBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     $("#sortMenu").classList.toggle("show");
 });
-$$("#sortMenu button").forEach((b) => b.addEventListener("click", () => {
+function setSortTab(tab) {
+    $("#sortMenu").dataset.tab = tab;
+    $$("#sortMenu .sorttabs button").forEach((b) => {
+        b.classList.toggle("on", b.dataset.tab === tab);
+        b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false");
+    });
+    try {
+        localStorage.setItem(STORE_KEY + "-sorttab", tab);
+    } catch (e) {
+        return;
+    }
+}
+
+let sortTab = "color";
+try {
+    sortTab = localStorage.getItem(STORE_KEY + "-sorttab") || "color";
+} catch (e) {
+    sortTab = "color";
+}
+setSortTab(["color", "similar", "file"].includes(sortTab) ? sortTab : "color");
+$$("#sortMenu .sorttabs button").forEach((b) => b.addEventListener("click", () => setSortTab(b.dataset.tab)));
+
+let closestPending = 0;
+$("#sortBtn").pickGet = () => S.sortColor;
+$("#sortBtn").pickPut = (hex) => {
+    set("sortColor", hex);
+    if (closestPending) return;
+    closestPending = requestAnimationFrame(() => {
+        closestPending = 0;
+        sortBy("closest");
+    });
+};
+
+$$("#sortMenu button.sorti").forEach((b) => b.addEventListener("click", () => {
     $("#sortMenu").classList.remove("show");
     const kind = b.dataset.sort;
     if (kind === "som" && order.length > 300) toast("Building the similarity map\u2026");

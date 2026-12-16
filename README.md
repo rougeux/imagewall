@@ -27,7 +27,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
   - Fill from the center, a corner, an edge, or any point you pick on the canvas
   - Same, original, varied, or ordered sizes
   - Sorting always wins: color and brightness sorts spread out from the fill point, and grid sorts keep their two-dimensional arrangement
-- Sorting by name, size, and several color methods
+- Sorting by name, size, and many color methods: hue, accent hue, brightness, colorfulness, warm to cool, closest to a color you pick, and similarity maps
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
 - Rounded or fully round corners, borders, fills, and shadows
