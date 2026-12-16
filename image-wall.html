@@ -214,6 +214,7 @@ button:focus:not(:focus-visible) { outline: none; }
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 .f { touch-action: pan-y; }
+body.round-all .f[data-key=radius] { opacity: 0.4; pointer-events: none; }
 .seg button, .tb, .btn, .mini, .ebtn { touch-action: manipulation; }
 
 #scrubCursor { display: none; pointer-events: none; position: fixed; transform: translate(-50%, -50%); z-index: 50; }
@@ -1426,8 +1427,9 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     <div class="section">
         <h2>Images</h2>
         <div class="grid">
-            <label class="f" data-key="radius" data-min="0" data-max="10000" data-step="1" title="Corner radius. Large values make every image fully round, whatever its size."><span>Radius</span><input /></label>
+            <label class="f" data-key="radius" data-min="0" data-max="400" data-step="1" title="Corner radius"><span>Radius</span><input /></label>
             <label class="f" data-key="borderWidth" data-min="0" data-max="120" data-step="1"><span>Border</span><input /></label>
+            <div class="colorrow wide" title="Make every image a circle or oval, whatever its size"><span>Fully round</span><button class="toggle" id="roundToggle"></button></div>
             <div class="colorrow wide"><button class="swatch" data-color="borderColor" title="Border color"></button><span>Border color</span></div>
             <div class="colorrow wide" title="Fill shows behind transparent parts of images"><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button><span id="fillLabel">Fill</span><button class="toggle" id="fillToggle"></button></div>
         </div>
@@ -1636,6 +1638,7 @@ const DEFAULTS = {
     lightShadows: 0.5,
     lightColor: "#fff3df",
     radius: 12,
+    roundAll: false,
     borderWidth: 0,
     borderColor: "#ffffff",
     fillColor: "#ffffff",
@@ -2701,6 +2704,10 @@ function rebuildOrder() {
 let laneKey = "";
 let laneInfo = [];
 let layoutOffset = null;
+
+function radiusValue() {
+    return S.roundAll ? 1e6 : S.radius;
+}
 
 function gapValue() {
     return Math.max(-0.9 * crossSize(), S.gap);
@@ -4440,7 +4447,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         gl.useProgram(progShadowTex.p);
         const u = progShadowTex.u;
         gl.uniformMatrix4fv(u.u_vp, false, mats.VP);
-        gl.uniform1f(u.u_radius, S.radius);
+        gl.uniform1f(u.u_radius, radiusValue());
         gl.uniform1f(u.u_border, S.borderWidth);
         gl.uniform3fv(u.u_color, workRgb(S.shadowColor));
         gl.uniform1f(u.u_fillOn, S.fillOn ? 1 : 0);
@@ -4496,7 +4503,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     gl.useProgram(progCard.p);
     const cu = progCard.u;
     gl.uniformMatrix4fv(cu.u_vp, false, mats.VP);
-    gl.uniform1f(cu.u_radius, S.radius);
+    gl.uniform1f(cu.u_radius, radiusValue());
     gl.uniform1f(cu.u_border, S.borderWidth);
     gl.uniform3fv(cu.u_borderColor, workRgb(S.borderColor));
     gl.uniform3fv(cu.u_fill, workRgb(S.fillColor));
@@ -4565,7 +4572,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
             gl.uniform4f(u.u_light, light ? light.x : 0, light ? light.y : 0, light ? light.r : 1, light ? 1 : 0);
             gl.uniform1f(u.u_mag, shadowMag);
             gl.uniform1f(u.u_sigma, S.shadowBlur / 2);
-            gl.uniform1f(u.u_radius, S.radius);
+            gl.uniform1f(u.u_radius, radiusValue());
             gl.uniform3fv(u.u_color, workRgb(S.shadowColor));
             gl.uniform1f(u.u_opacity, S.shadowOpacity);
             gl.bindVertexArray(shadowVao);
@@ -7778,6 +7785,8 @@ function updateUI() {
     $("#lightToggle").textContent = S.lightOn ? "Turn off" : "Turn on";
     $("#transToggle").textContent = S.exportTransparent ? "On" : "Off";
     $("#invertToggle").textContent = S.imageInvert ? "On" : "Off";
+    $("#roundToggle").textContent = S.roundAll ? "On" : "Off";
+    document.body.classList.toggle("round-all", S.roundAll);
     $("#grayToggle").textContent = S.imageGray ? "On" : "Off";
     $("#keyToggle").textContent = S.imageKey ? "On" : "Off";
     document.body.classList.toggle("keying", keyingActive());
@@ -8003,6 +8012,7 @@ fieldEls.forEach((el) => {
 $("#fillToggle").addEventListener("click", () => set("fillOn", !S.fillOn));
 $("#transToggle").addEventListener("click", () => set("exportTransparent", !S.exportTransparent));
 $("#invertToggle").addEventListener("click", () => set("imageInvert", !S.imageInvert));
+$("#roundToggle").addEventListener("click", () => set("roundAll", !S.roundAll));
 $("#grayToggle").addEventListener("click", () => set("imageGray", !S.imageGray));
 $("#keyToggle").addEventListener("click", () => set("imageKey", !S.imageKey));
 
@@ -8639,6 +8649,7 @@ function randomizeSettings() {
     S.gap = Math.round(pick([8, 16, 24, 32, 48, 64, rand(4, 80)]));
     S.stagger = Math.random() < 0.5 ? 0 : Math.round(rand(0.15, 0.5) * 100) / 100;
     S.radius = pick([0, 4, 8, 12, 16, 24, 32]);
+    S.roundAll = Math.random() < 0.1;
     S.borderWidth = Math.random() < 0.6 ? 0 : Math.round(rand(2, 14));
     S.borderColor = pal.border;
     S.background = pal.bg;
