@@ -4726,6 +4726,41 @@ function copyPng() {
 // Image loading
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?)$/i;
+const ODD_FORMATS = [
+    { name: "JPEG 2000", ext: /\.(jp2|j2k|j2c|jpf|jpx|jpm)$/i, type: /^image\/(jp2|jpx|jpm)$/i, none: true },
+    { name: "HEIC", ext: /\.(heic|heif)$/i, type: /^image\/hei[cf]/i },
+    { name: "TIFF", ext: /\.tiff?$/i, type: /^image\/tiff$/i },
+    { name: "Photoshop", ext: /\.psd$/i, type: /photoshop|psd/i, none: true },
+    { name: "camera raw", ext: /\.(cr2|cr3|nef|arw|dng|orf|rw2|raf|srw|pef)$/i, type: /^image\/x-/i, none: true }
+];
+
+function oddFormat(name, type) {
+    return ODD_FORMATS.find((f) => f.ext.test(name || "") || f.type.test(type || "")) || null;
+}
+
+function failedMessage(list) {
+    const counts = new Map();
+    let other = 0;
+    list.forEach((f) => {
+        const fmt = oddFormat(f.name, f.type);
+        if (fmt) counts.set(fmt, (counts.get(fmt) || 0) + 1);
+        else other++;
+    });
+    const total = list.length;
+    const files = (n) => n + " file" + (n === 1 ? "" : "s");
+    if (!counts.size) return files(total) + " could not be read";
+    const parts = [...counts].map(([fmt, n]) => n + " " + fmt.name);
+    if (other) parts.push(other + " unreadable");
+    const names = [...counts.keys()];
+    const never = names.filter((f) => f.none).map((f) => f.name);
+    const some = names.filter((f) => !f.none).map((f) => f.name);
+    const join = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0]);
+    let why = "";
+    if (never.length) why += " Browsers can\u2019t open " + join(never) + " files.";
+    if (some.length) why += " This browser can\u2019t open " + join(some) + " files.";
+    const what = counts.size === 1 && !other ? parts[0] + (total === 1 ? " file" : " files") : files(total) + " (" + parts.join(", ") + ")";
+    return "Skipped " + what + "." + why + (total === 1 ? " Convert it" : " Convert them") + " to PNG or JPEG first.";
+}
 let uploadCanvas = document.createElement("canvas");
 let uploadCtxCache = null;
 
@@ -5078,6 +5113,7 @@ async function loadSources(items, label, opts = {}) {
     showProgress(title, 0, total);
     let done = 0;
     let failed = 0;
+    const failedFiles = [];
     const queue = newImgs.slice();
     let saved = null;
     if (!restore && wasEmpty && pendingOrder) {
@@ -5133,6 +5169,7 @@ async function loadSources(items, label, opts = {}) {
                 img.ready = true;
             } catch (e) {
                 failed++;
+                failedFiles.push({ name: img.name, type: img.file ? img.file.type : "" });
                 img.failed = true;
             }
             done++;
@@ -5181,7 +5218,7 @@ async function loadSources(items, label, opts = {}) {
         commitHistory(true);
     }
     saveSoon();
-    if (failed) toast(failed + " file" + (failed === 1 ? "" : "s") + " could not be read");
+    if (failed) toast(failedMessage(failedFiles), failedFiles.some((f) => oddFormat(f.name, f.type)) ? 8000 : 2600);
 }
 
 function cancelLoad() {
@@ -5499,7 +5536,7 @@ function applyOrderNames(saved) {
 
 function filesToItems(files) {
     return Array.from(files)
-        .filter((f) => (f.type && f.type.startsWith("image/")) || IMAGE_EXT.test(f.name))
+        .filter((f) => (f.type && f.type.startsWith("image/")) || IMAGE_EXT.test(f.name) || oddFormat(f.name, ""))
         .map((f) => ({ name: f.webkitRelativePath || f.relativePath || f.name, file: f }));
 }
 
