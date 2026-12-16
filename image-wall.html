@@ -1387,10 +1387,11 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide" data-key="layout"></div>
             <label class="f cols-only" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span>Lanes</span><input /></label>
             <label class="f no-pile" data-key="gap" data-min="-360" data-max="600" data-step="1" title="Space between images. Negative values make them overlap."><span>Gap</span><input /></label>
-            <label class="f lane-only not-gridx" data-key="stagger" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Stagger</span><input /></label>
+            <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <label class="f" data-key="repeat" data-min="1" data-max="30" data-step="1" data-drag="0.05" data-unit="&times;"><span>Repeat</span><input /></label>
             <label class="f grid-only" data-key="gridW" data-min="40" data-max="4000" data-step="1" title="Box width"><span>Box W</span><input /></label>
             <label class="f grid-only" data-key="gridH" data-min="0" data-max="4000" data-step="1" data-auto="1" title="Box height. Auto matches the typical image shape. Type 0 or auto to reset."><span>Box H</span><input /></label>
+            <label class="f lane-only not-gridx" data-key="stagger" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Stagger</span><input /></label>
             <div class="seg wide grid-only" data-key="gridFit"></div>
             <div class="seg-label wide grid-only">Arrangement</div>
             <div class="seg wide grid-only" data-key="gridShape"></div>
@@ -1413,7 +1414,6 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide packed-only" data-key="packSize"></div>
             <label class="f packed-only pack-min-only" data-key="packMin" data-min="0.05" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How small the smallest image can be, compared with the largest"><span>Smallest</span><input /></label>
             <label class="f arcs-only" data-key="arcAngle" data-min="10" data-max="360" data-step="1" data-drag="0.5" data-unit="&deg;" title="How far each arc sweeps around. 360&deg; makes full rings."><span>Arc angle</span><input /></label>
-            <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <div class="seg wide lane-only not-grid" data-key="laneAlign"></div>
             <div class="seg wide grid-only grid-align" data-key="gridAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
