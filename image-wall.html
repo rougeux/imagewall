@@ -698,6 +698,43 @@ body:not(.light-enabled) .light-on { display: none; }
 #empty p { font-size: 13px; margin: 0; max-inline-size: 380px; }
 #empty .row { flex-wrap: wrap; gap: 8px; justify-content: center; margin-block-start: 6px; }
 #empty .samples-line { font-size: 13px; margin-block-start: 4px; }
+#empty .sample-grid { column-gap: 12px; grid-template-columns: repeat(6, 1fr); inline-size: 100%; max-inline-size: 560px; }
+#empty .sample-tile { color: var(--on-bg); padding-inline: 0; white-space: nowrap; }
+#empty .sample-tile svg { block-size: 34px; inline-size: 34px; }
+@media (max-width: 560px) { #empty .sample-grid { grid-template-columns: repeat(3, 1fr); max-inline-size: 300px; } }
+#empty .sample-tile:hover { background: color-mix(in srgb, var(--on-bg) 10%, transparent); }
+
+.sample-grid { display: grid; gap: 4px; grid-template-columns: repeat(3, 1fr); }
+
+.sample-tile {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    gap: 6px;
+    padding: 10px 4px 8px;
+}
+
+.sample-tile svg {
+    block-size: 30px;
+    fill: none;
+    inline-size: 30px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+}
+
+.sample-tile span { color: inherit; font-size: 12px; line-height: 1.2; margin: 0; }
+#addMenu .sample-grid { padding: 2px 4px 4px; }
+#addMenu .sample-tile { block-size: auto; justify-content: flex-start; padding: 10px 4px 8px; }
+#addMenu .sample-tile:hover { background: var(--control-hover); }
+#addMenu .sample-tile span { color: var(--text); font-size: 12px; margin: 0; }
 
 .linkbtn {
     background: none;
@@ -1202,12 +1239,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 <button data-add="files">Images&hellip;</button>
                 <hr />
                 <div class="mlabel">Sample sets</div>
-                <button data-add="sample:interface">Interface screens</button>
-                <button data-add="sample:editorial">Editorial pages</button>
-                <button data-add="sample:generative">Generative art</button>
-                <button data-add="sample:cards">Trading cards</button>
-                <button data-add="sample:landscapes">Landscapes</button>
-                <button data-add="sample:stamps">Postage stamps</button>
+                <div class="sample-grid" data-prefix="sample:"></div>
             </div>
         </div>
         <span class="sep"></span>
@@ -1411,7 +1443,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                 <button class="ebtn" id="emptyFiles">Choose images</button>
             </div>
             <p class="samples-line folder-note">Your browser may ask to &ldquo;upload&rdquo; a folder. That&rsquo;s its standard wording. Nothing is sent anywhere.</p>
-            <p class="samples-line">Or try a sample set: <button class="linkbtn" data-sample="interface">Interface</button>, <button class="linkbtn" data-sample="editorial">Editorial</button>, <button class="linkbtn" data-sample="generative">Generative</button>, <button class="linkbtn" data-sample="cards">Trading cards</button>, <button class="linkbtn" data-sample="landscapes">Landscapes</button>, or <button class="linkbtn" data-sample="stamps">Stamps</button></p>
+            <p class="samples-line">Or try a sample set</p>
+            <div class="sample-grid" data-prefix=""></div>
         </div>
     </div>
     <div id="toast"></div>
@@ -9738,6 +9771,20 @@ $("#addBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     $("#addMenu").classList.toggle("show");
 });
+const SAMPLE_TILES = [
+    ["interface", "Interface", "Interface screens", '<rect x="4" y="6" width="24" height="20" rx="2.5" /><path d="M4 11h24" /><path d="M7 8.5h.01M9.5 8.5h.01" /><rect x="8" y="14.5" width="6" height="8" rx="1" /><path d="M17 15.5h7M17 19h7M17 22.5h4" />'],
+    ["editorial", "Editorial", "Editorial pages", '<rect x="7" y="4" width="18" height="24" rx="2" /><path d="M11 9h10" stroke-width="2.4" /><rect x="11" y="13" width="10" height="5.5" rx="0.8" /><path d="M11 22h10M11 25h6" />'],
+    ["generative", "Generative", "Generative art", '<circle cx="12" cy="13" r="6.5" /><circle cx="20" cy="19" r="6.5" /><path d="M4 26c4-4 8 2 12-2s8 2 12-2" />'],
+    ["cards", "Trading cards", "Trading cards", '<rect x="5" y="8" width="14" height="19" rx="2" transform="rotate(-10 12 17.5)" /><rect x="13" y="5" width="14" height="19" rx="2" /><path d="M20 10.5l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" />'],
+    ["landscapes", "Landscapes", "Landscapes", '<rect x="4" y="6" width="24" height="20" rx="2.5" /><circle cx="21.5" cy="11.5" r="2.2" /><path d="M4 22l7-7.5 6 6 3-3 8 7" />'],
+    ["stamps", "Stamps", "Postage stamps", '<path d="M8 4.5a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0 3 0h1.5v3a1.5 1.5 0 0 0 0 3a1.5 1.5 0 0 0 0 3a1.5 1.5 0 0 0 0 3a1.5 1.5 0 0 0 0 3a1.5 1.5 0 0 0 0 3a1.5 1.5 0 0 0 0 3v1.5h-1.5a1.5 1.5 0 0 0 -3 0a1.5 1.5 0 0 0 -3 0a1.5 1.5 0 0 0 -3 0a1.5 1.5 0 0 0 -3 0a1.5 1.5 0 0 0 -3 0h-1.5v-1.5a1.5 1.5 0 0 0 0 -3a1.5 1.5 0 0 0 0 -3a1.5 1.5 0 0 0 0 -3a1.5 1.5 0 0 0 0 -3a1.5 1.5 0 0 0 0 -3a1.5 1.5 0 0 0 0 -3v-3z" /><path d="M11 21.5l3.5-4 2.5 2.5 1.5-1.5 2.5 3" /><circle cx="18.5" cy="12" r="1.5" />']
+];
+
+$$(".sample-grid").forEach((grid) => {
+    const prefix = grid.dataset.prefix;
+    grid.innerHTML = SAMPLE_TILES.map(([key, label, title, icon]) => '<button class="sample-tile" ' + (prefix ? 'data-add="' + prefix + key + '"' : 'data-sample="' + key + '"') + ' title="' + title + '"><svg viewBox="0 0 32 32" aria-hidden="true">' + icon + "</svg><span>" + label + "</span></button>").join("");
+});
+
 $$("#addMenu button").forEach((b) => b.addEventListener("click", () => {
     $("#addMenu").classList.remove("show");
     const kind = b.dataset.add;
