@@ -5522,7 +5522,25 @@ async function loadSources(items, label, opts = {}) {
             }
             const img = queue.shift();
             try {
-                if (img.draw) {
+                let painted = null;
+                if (img.draw && img.sample && !samplePainterFailed) {
+                    try {
+                        painted = await paintSample(img.sample);
+                    } catch (e) {
+                        painted = null;
+                    }
+                    if (token !== loadToken) {
+                        if (painted) painted.bmp.close();
+                        return;
+                    }
+                }
+                if (painted) {
+                    img.aspect = painted.w / painted.h;
+                    img.srcW = painted.w;
+                    img.srcH = painted.h;
+                    upload(img, painted.bmp, painted.w, painted.h);
+                    painted.bmp.close();
+                } else if (img.draw) {
                     const c = img.draw();
                     img.aspect = c.width / c.height;
                     img.srcW = c.width;
@@ -7939,6 +7957,101 @@ function drawStamp(i) {
     x.fill();
     x.globalCompositeOperation = "source-over";
     return c;
+}
+
+// Sample painting in the background
+
+let samplePainter = null;
+let samplePainterFailed = false;
+let samplePainterNext = 0;
+const samplePainterJobs = new Map();
+
+function samplePainterSource() {
+    const script = [...document.scripts].find((sc) => sc.textContent.includes("// Sample sets\n"));
+    if (!script) return null;
+    const text = script.textContent;
+    const a = text.indexOf("// Sample sets\n");
+    const b = text.indexOf("// Sample painting in the background");
+    if (a < 0 || b < a) return null;
+    const deps = { clamp, hexToRgb, luminance, hashStr, mulberry, hexToHsv, hsvToHex, mixHex };
+    const head = Object.entries(deps).map(([k, f]) => "const " + k + " = " + f.toString() + ";").join("\n");
+    const body = text.slice(a, b).replace('const c = document.createElement("canvas");', "const c = new OffscreenCanvas(1, 1);");
+    const tail = `
+self.onmessage = (e) => {
+    const { id, set, i } = e.data;
+    try {
+        const c = drawSampleSet(set, i);
+        const bmp = c.transferToImageBitmap();
+        self.postMessage({ id, bmp, w: c.width, h: c.height }, [bmp]);
+    } catch (err) {
+        self.postMessage({ id, error: String(err) });
+    }
+};`;
+    return head + "\n" + body + tail;
+}
+
+function startSamplePainter() {
+    if (samplePainter || samplePainterFailed) return samplePainter;
+    try {
+        if (typeof OffscreenCanvas === "undefined" || !OffscreenCanvas.prototype.transferToImageBitmap) throw new Error("no offscreen");
+        const src = samplePainterSource();
+        if (!src) throw new Error("no source");
+        const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+        const count = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+        const workers = [];
+        for (let k = 0; k < count; k++) {
+            const w = new Worker(url);
+            w.onmessage = (e) => {
+                const job = samplePainterJobs.get(e.data.id);
+                if (!job) return;
+                samplePainterJobs.delete(e.data.id);
+                if (e.data.error) job.reject(new Error(e.data.error));
+                else job.resolve(e.data);
+            };
+            w.onerror = (e) => {
+                e.preventDefault();
+                failSamplePainter();
+            };
+            workers.push(w);
+        }
+        samplePainter = { workers, turn: 0 };
+    } catch (e) {
+        samplePainterFailed = true;
+        samplePainter = null;
+    }
+    return samplePainter;
+}
+
+function failSamplePainter() {
+    samplePainterFailed = true;
+    if (samplePainter) samplePainter.workers.forEach((w) => w.terminate());
+    samplePainter = null;
+    samplePainterJobs.forEach((job) => job.reject(new Error("painter failed")));
+    samplePainterJobs.clear();
+}
+
+function paintSample(sample) {
+    const painter = startSamplePainter();
+    if (!painter) return Promise.reject(new Error("no painter"));
+    const id = ++samplePainterNext;
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            if (!samplePainterJobs.has(id)) return;
+            failSamplePainter();
+        }, 8000);
+        samplePainterJobs.set(id, {
+            resolve: (d) => {
+                clearTimeout(timer);
+                resolve(d);
+            },
+            reject: (err) => {
+                clearTimeout(timer);
+                reject(err);
+            }
+        });
+        const w = painter.workers[painter.turn++ % painter.workers.length];
+        w.postMessage({ id, set: sample.set, i: sample.i });
+    });
 }
 
 // Settings and UI
