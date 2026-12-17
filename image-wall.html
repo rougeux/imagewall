@@ -648,7 +648,9 @@ body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body:no
 .mini { background: var(--control); border: 0; border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 500; padding: 3px 8px; }
 .mini:hover { background: var(--control-hover); }
 .h2-tools { align-items: center; display: flex; gap: 8px; }
-body:not(.light-enabled) .light-on { display: none; }
+.section.off > :not(h2) { display: none; }
+.section.off > h2 { color: var(--text-2); }
+.section > h2 .toggle { margin-inline-start: auto; }
 
 #lightMark {
     background: radial-gradient(circle, #fff 0 30%, #ffd25a 31% 100%);
@@ -1522,13 +1524,14 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f wide" data-key="packTol" data-min="0" data-max="0.5" data-step="0.01" data-drag="0.002" data-scale="100" data-unit="%" title="How different a color can be from the color around the edges and still count as background"><span>Background tolerance</span><input /></label>
         </div>
     </div>
-    <div class="section">
-        <h2>Shadow <button class="swatch" data-color="shadowColor" title="Shadow color"></button></h2>
+    <div class="section" data-toggle="shadowOn">
+        <h2>Shadow <button class="toggle" data-switch="shadowOn" aria-label="Shadow"></button></h2>
         <div class="grid">
             <label class="f" data-key="shadowBlur" data-min="0" data-max="600" data-step="1"><span>Blur</span><input /></label>
             <label class="f" data-key="shadowOpacity" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Opacity</span><input /></label>
             <label class="f" data-key="shadowX" data-min="-600" data-max="600" data-step="1"><span>X</span><input /></label>
             <label class="f" data-key="shadowY" data-min="-600" data-max="600" data-step="1"><span>Y</span><input /></label>
+            <div class="colorrow opt wide"><span>Color</span><button class="swatch" data-color="shadowColor" title="Shadow color"></button></div>
         </div>
     </div>
     <div class="section">
@@ -1549,14 +1552,15 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             </div>
         </div>
     </div>
-    <div class="section">
-        <h2>Light <span class="h2-tools"><button class="swatch" data-color="lightColor" title="Light color"></button><button class="mini" id="lightToggle"></button></span></h2>
-        <div class="grid light-on">
+    <div class="section" data-toggle="lightOn">
+        <h2>Light <button class="toggle" id="lightToggle" aria-label="Light"></button></h2>
+        <div class="grid">
             <label class="f" data-key="lightHighlights" data-min="0" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How bright and tinted the area near the light gets"><span>Highlights</span><input /></label>
             <label class="f" data-key="lightShadows" data-min="0" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How dark the areas far from the light get"><span>Shadows</span><input /></label>
             <label class="f wide" data-key="lightSpread" data-min="0.05" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How far the light reaches, relative to the size of the wall"><span>Reach</span><input /></label>
+            <div class="colorrow opt wide"><span>Color</span><button class="swatch" data-color="lightColor" title="Light color"></button></div>
         </div>
-        <p class="note light-on">Use the Light tool (<kbd>G</kbd>) to drag the light around. Image shadows point away from it.</p>
+        <p class="note">Use the Light tool (<kbd>G</kbd>) to drag the light around. Image shadows point away from it.</p>
     </div>
     <div class="section">
         <h2>View <button class="mini" id="viewReset" title="Set spin, tilt, and roll to 0">Reset to 0</button></h2>
@@ -1568,8 +1572,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         </div>
         <p class="note">Lens is the field of view. Low values look flat and isometric, high values look dramatic.</p>
     </div>
-    <div class="section">
-        <h2>Focus blur</h2>
+    <div class="section" data-toggle="blurOn">
+        <h2>Focus blur <button class="toggle" data-switch="blurOn" aria-label="Focus blur"></button></h2>
         <div class="grid">
             <div class="seg wide" data-key="blurMode"></div>
             <label class="f" data-key="blurAmount" data-min="0" data-max="100" data-step="0.5" data-drag="0.25"><span>Blur</span><input /></label>
@@ -1577,8 +1581,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         </div>
         <p class="note">Use the Focus tool (<kbd>F</kbd>) to click the sharp spot. Depth mode works like a camera lens and needs some tilt.</p>
     </div>
-    <div class="section">
-        <h2>Grain</h2>
+    <div class="section" data-toggle="grainOn">
+        <h2>Grain <button class="toggle" data-switch="grainOn" aria-label="Grain"></button></h2>
         <div class="grid">
             <label class="f" data-key="noiseOpacity" data-min="0" data-max="1" data-step="0.01" data-drag="0.002" data-scale="100" data-unit="%"><span>Amount</span><input /></label>
             <label class="f" data-key="noiseSize" data-min="0.5" data-max="8" data-step="0.1" data-drag="0.02" data-unit="px"><span>Size</span><input /></label>
@@ -1713,6 +1717,9 @@ const DEFAULTS = {
     gridShape: "square",
     seed: 1,
     lightOn: false,
+    shadowOn: true,
+    blurOn: false,
+    grainOn: false,
     lightX: 0,
     lightY: 0,
     lightSpread: 0.8,
@@ -1741,7 +1748,7 @@ const DEFAULTS = {
     bgAngle: 180,
     bgCX: 0.5,
     bgCY: 0.5,
-    blurMode: "off",
+    blurMode: "radial",
     blurAmount: 12,
     focusSize: 30,
     focusX: 0,
@@ -1800,7 +1807,7 @@ function ratioIcon(r) {
 
 const SEGMENTS = {
     layout: { items: LAYOUTS.map((v) => ({ v, icon: ICONS[v], title: LAYOUT_NAMES[v] })) },
-    blurMode: { items: BLUR_MODES.map((v) => ({ v, icon: ICONS[v], label: BLUR_NAMES[v], title: BLUR_NAMES[v] })) },
+    blurMode: { items: BLUR_MODES.filter((v) => v !== "off").map((v) => ({ v, icon: ICONS[v], label: BLUR_NAMES[v], title: BLUR_NAMES[v] })) },
     stacking: { items: [
         { v: "order", label: "In order", icon: '<rect x="2" y="2" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="7" y="7" width="7" height="7" rx="1" fill="currentColor" />', title: "Later images sit on top of earlier ones" },
         { v: "reverse", label: "Reversed", icon: '<rect x="7" y="7" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor" />', title: "Earlier images sit on top of later ones" },
@@ -4625,7 +4632,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         }
         return [ox, oy - inst.z * 0.5];
     };
-    const shadows = list.length && S.shadowOpacity > 0;
+    const shadows = list.length && S.shadowOn && S.shadowOpacity > 0;
     const overlap = free || S.rotation > 0 || S.gap < 0;
     const texShadows = shadows && (!S.fillOn || overlap);
 
@@ -4772,7 +4779,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     cardBlend(false);
     gl.disable(gl.BLEND);
 
-    const modeIndex = BLUR_MODES.indexOf(S.blurMode);
+    const modeIndex = S.blurOn ? BLUR_MODES.indexOf(S.blurMode) : 0;
     const blurPx = S.blurAmount * opts.refPx / 1000;
     let levels = 0;
     if (modeIndex > 0 && blurPx > 0) {
@@ -4832,7 +4839,7 @@ function renderScene(set, W, H, outFbo, mats, opts) {
     gl.uniform3fv(f.u_camPos, mats.camPos);
     gl.uniform1f(f.u_focusDepth, Math.hypot(fdx, fdy, fdz));
     gl.uniform2f(f.u_res, W, H);
-    gl.uniform1f(f.u_noiseOpacity, S.noiseOpacity);
+    gl.uniform1f(f.u_noiseOpacity, S.grainOn ? S.noiseOpacity : 0);
     gl.uniform1i(f.u_blend, BLENDS.indexOf(S.noiseBlend));
     gl.uniform1f(f.u_grainPx, Math.max(0.5, S.noiseSize * opts.pxPerCss));
     gl.uniform1f(f.u_lightOn, light ? 1 : 0);
@@ -4896,7 +4903,7 @@ function updateOverlays(w, h, fr, mats) {
         focusEl.style.left = p.x + "px";
         focusEl.style.top = (h - p.y) + "px";
         const ring = focusEl.firstChild;
-        if (S.blurMode === "radial") {
+        if (S.blurOn && S.blurMode === "radial") {
             const d = S.focusSize / 100 * 0.6 * fr.h * 2;
             ring.style.display = "block";
             ring.style.width = ring.style.height = d + "px";
@@ -8180,8 +8187,12 @@ function updateUI() {
         });
     });
     $("#fillSwatch").classList.toggle("none", !S.fillOn);
-    document.body.classList.toggle("light-enabled", S.lightOn);
-    $("#lightToggle").textContent = S.lightOn ? "Turn off" : "Turn on";
+    $$(".section[data-toggle]").forEach((sec) => sec.classList.toggle("off", !S[sec.dataset.toggle]));
+    setSwitch("#lightToggle", S.lightOn);
+    $$("[data-switch]").forEach((b) => {
+        b.classList.toggle("on", !!S[b.dataset.switch]);
+        b.setAttribute("aria-checked", S[b.dataset.switch] ? "true" : "false");
+    });
     setSwitch("#transToggle", S.exportTransparent);
     setSwitch("#invertToggle", S.imageInvert);
     setSwitch("#roundToggle", S.roundAll);
@@ -8250,7 +8261,7 @@ function set(key, value, opts = {}) {
     } else if (LAYOUT_KEYS.has(key)) {
         if (!holdLayout) layout();
     }
-    if (key === "blurMode" || key === "focusSize" || key === "blurAmount") flashFocus();
+    if (key === "blurMode" || key === "blurOn" || key === "focusSize" || key === "blurAmount") flashFocus();
     if (key.startsWith("light")) flashLight();
     if (key === "textureSize" && !opts.silent) reloadTextures();
     if (key === "colorSpace") applyColorSpace(true);
@@ -8910,6 +8921,13 @@ function saveSoon(skipHistory) {
     }, 400);
 }
 
+function effectFlags(src, next) {
+    if ("blurMode" in src && !("blurOn" in src)) next.blurOn = src.blurMode !== "off";
+    if (!["radial", "depth"].includes(next.blurMode)) next.blurMode = "radial";
+    if ("noiseOpacity" in src && !("grainOn" in src)) next.grainOn = src.noiseOpacity > 0;
+    if ("shadowOpacity" in src && !("shadowOn" in src)) next.shadowOn = src.shadowOpacity > 0;
+}
+
 function applySettings(data, fromFile) {
     if (!data || typeof data !== "object") return false;
     const src = data.settings || data;
@@ -8918,6 +8936,7 @@ function applySettings(data, fromFile) {
     Object.keys(DEFAULTS).forEach((k) => {
         if (k in src && typeof src[k] === typeof DEFAULTS[k]) next[k] = src[k];
     });
+    effectFlags(src, next);
     if (!LAYOUTS.includes(next.layout)) next.layout = "columns";
     if (!GRAD_TYPES.includes(next.bgType)) next.bgType = "solid";
     if (!["normal", "multiply", "screen"].includes(next.imageBlend)) next.imageBlend = "normal";
@@ -9093,10 +9112,12 @@ function randomizeSettings() {
     S.roll = Math.random() < 0.4 ? 0 : Math.round(rand(-25, 25));
     S.fov = Math.round(rand(8, 50));
     const mode = Math.random();
-    S.blurMode = mode < 0.45 ? "off" : mode < 0.75 ? "radial" : "depth";
+    S.blurOn = mode >= 0.45;
+    S.blurMode = mode < 0.75 ? "radial" : "depth";
     S.blurAmount = Math.round(rand(4, 20));
     S.focusSize = Math.round(rand(10, 50));
-    S.noiseOpacity = Math.random() < 0.3 ? 0 : Math.round(rand(0.02, 0.12) * 100) / 100;
+    S.grainOn = Math.random() >= 0.3;
+    S.noiseOpacity = Math.round(rand(0.02, 0.12) * 100) / 100;
     S.noiseBlend = pick(["overlay", "overlay", "soft-light", "soft-light", "multiply", "screen"]);
     S.noiseSize = pick([1, 1, 1.5, 2]);
     layout();
@@ -9108,6 +9129,7 @@ function randomizeSettings() {
     S.lightX = S.cx + rand(-0.4, 0.4) * contentBounds.w;
     S.lightY = S.cy + rand(0.1, 0.45) * contentBounds.h;
     if (S.tilt === 0 && S.blurMode === "depth") S.blurMode = "radial";
+    S.shadowOn = true;
     changed();
     updateUI();
 }
@@ -9769,8 +9791,12 @@ function setFocus(p) {
     if (!q) return;
     S.focusX = q.x;
     S.focusY = q.y;
-    if (S.blurMode === "off") S.blurMode = S.tilt > 10 ? "depth" : "radial";
+    if (!S.blurOn) {
+        S.blurOn = true;
+        S.blurMode = S.tilt > 10 ? "depth" : "radial";
+    }
     changed();
+    updateUI();
 }
 
 function moveCard(p) {
@@ -10099,6 +10125,7 @@ function applyPreset(p) {
     const keep = {};
     KEEP_ON_PRESET.forEach((k) => { keep[k] = S[k]; });
     S = Object.assign({}, DEFAULTS, keep, p.s);
+    effectFlags(p.s, S);
     order.forEach((i) => { i.free = null; });
     layoutOffset = null;
     autoLanes();
@@ -10205,6 +10232,15 @@ $("#infoBtn").addEventListener("click", () => setInfoOpen(!infoOpen));
 $("#infoClose").addEventListener("click", () => setInfoOpen(false));
 renderInfo();
 $("#lightToggle").addEventListener("click", toggleLight);
+$$("[data-switch]").forEach((b) => b.addEventListener("click", () => {
+    const key = b.dataset.switch;
+    const on = !S[key];
+    if (on && key === "shadowOn" && S.shadowOpacity <= 0) S.shadowOpacity = DEFAULTS.shadowOpacity;
+    if (on && key === "grainOn" && S.noiseOpacity <= 0) S.noiseOpacity = 0.06;
+    if (on && key === "blurOn" && S.blurAmount <= 0) S.blurAmount = DEFAULTS.blurAmount;
+    set(key, on);
+    updateUI();
+}));
 $("#viewReset").addEventListener("click", () => {
     S.spin = 0;
     S.tilt = 0;
