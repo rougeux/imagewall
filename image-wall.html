@@ -2292,6 +2292,12 @@ uint hash(uvec2 v) {
     return v.x ^ v.y;
 }
 
+float tpdf(uvec2 p) {
+    float a = float(hash(p + uvec2(911u, 37u))) / 4294967295.0;
+    float b = float(hash(p + uvec2(5381u, 7919u))) / 4294967295.0;
+    return (a + b - 1.0) / 255.0;
+}
+
 float gradT() {
     vec2 q = gl_FragCoord.xy - u_gradRect.xy;
     q.y = u_gradRect.w - q.y;
@@ -2313,7 +2319,7 @@ float gradT() {
 
 void main() {
     vec4 c = textureLod(u_grad, vec2(clamp(gradT(), 0.0, 1.0), 0.5), 0.0);
-    c.rgb += (float(hash(uvec2(gl_FragCoord.xy) + uvec2(911u, 37u))) / 4294967295.0 - 0.5) / 255.0;
+    c.rgb += tpdf(uvec2(gl_FragCoord.xy));
     if (u_gradOpaque > 0.5) c.a = 1.0;
     o = vec4(c.rgb * c.a, c.a);
 }`;
@@ -2394,6 +2400,12 @@ uint hash(uvec2 v) {
     return v.x ^ v.y;
 }
 
+float tpdf(uvec2 p) {
+    float a = float(hash(p + uvec2(911u, 37u))) / 4294967295.0;
+    float b = float(hash(p + uvec2(5381u, 7919u))) / 4294967295.0;
+    return (a + b - 1.0) / 255.0;
+}
+
 float gradT() {
     vec2 q = gl_FragCoord.xy - u_gradRect.xy;
     q.y = u_gradRect.w - q.y;
@@ -2439,9 +2451,9 @@ void main() {
     vec4 c4 = level(i, v_uv);
     float fr = lod - float(i);
     if (fr > 0.001) c4 = mix(c4, level(i + 1, v_uv), fr);
+    float contentA = c4.a;
     if (u_gradType > 0) {
         vec4 g = textureLod(u_grad, vec2(clamp(gradT(), 0.0, 1.0), 0.5), 0.0);
-        g.rgb += (float(hash(uvec2(gl_FragCoord.xy) + uvec2(911u, 37u))) / 4294967295.0 - 0.5) / 255.0;
         if (u_gradOpaque > 0.5) g.a = 1.0;
         c4 = vec4(c4.rgb + g.rgb * g.a * (1.0 - c4.a), c4.a + g.a * (1.0 - c4.a));
     }
@@ -2462,6 +2474,7 @@ void main() {
         float nz = float(hash(cell)) / 4294967295.0;
         c = mix(c, clamp(blendNoise(c, nz), 0.0, 1.0), u_noiseOpacity);
     }
+    c += tpdf(uvec2(gl_FragCoord.xy)) * (1.0 - contentA) * step(0.0001, alpha);
     if (u_bgMode == 1) {
         o = vec4(c, alpha);
     } else if (u_bgMode == 2) {
@@ -4452,19 +4465,19 @@ function stopsToHex(rgb) {
 function gradTexture() {
     const key = JSON.stringify(S.bgStops) + S.colorSpace;
     if (gradTex && key === gradKey) return gradTex;
-    const N = 512;
-    const data = new Uint8Array(N * 4);
+    const N = 1024;
+    const data = new Float32Array(N * 4);
     const stops = S.bgStops.map((st) => ({ p: st.p, c: stopsToHex(workRgb(st.c)), a: st.a }));
     for (let i = 0; i < N; i++) {
         const s = sampleStops(stops, i / (N - 1));
-        data[i * 4] = Math.round(s.c[0] * 255);
-        data[i * 4 + 1] = Math.round(s.c[1] * 255);
-        data[i * 4 + 2] = Math.round(s.c[2] * 255);
-        data[i * 4 + 3] = Math.round(s.a * 255);
+        data[i * 4] = s.c[0];
+        data[i * 4 + 1] = s.c[1];
+        data[i * 4 + 2] = s.c[2];
+        data[i * 4 + 3] = s.a;
     }
     if (!gradTex) gradTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, gradTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, 1, 0, gl.RGBA, gl.FLOAT, data);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
