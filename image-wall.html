@@ -402,7 +402,7 @@ body.panel-hidden #panel { display: none; }
 .f[data-noscrub] { cursor: text; }
 .f > span { color: var(--text-2); flex: none; }
 .f:hover { background: var(--control-hover); }
-.f:focus-within { box-shadow: 0 0 0 1.5px var(--accent); }
+.f:has(input:focus), .colorfield:focus-visible, .colorfield.active { box-shadow: 0 0 0 1.5px var(--accent); }
 
 .f input {
     background: none;
@@ -449,10 +449,43 @@ body.panel-hidden #panel { display: none; }
 .seg svg { block-size: 16px; fill: none; inline-size: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
 .seg-label { color: var(--text-2); font-size: 11px; margin-block: 2px -2px; }
 .seg-label.spaced { margin-block: 12px 4px; }
-.opts { display: grid; gap: 2px; margin-block-start: 8px; }
-.opt { min-block-size: 30px; }
-.opt > span:first-child { color: var(--text); flex: 1; }
+.checks { display: grid; gap: 2px; margin-block-start: 8px; }
+.checkrow { align-items: center; display: flex; gap: 8px; }
 body:not(.fill-on) #fillSwatch { display: none; }
+#fillSwatch { block-size: 16px; border-radius: 4px; inline-size: 16px; }
+
+.check {
+    align-items: center;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    min-block-size: 28px;
+}
+
+.check input {
+    appearance: none;
+    background: var(--surface);
+    block-size: 16px;
+    border: 1.5px solid color-mix(in srgb, var(--text) 40%, transparent);
+    border-radius: 4px;
+    cursor: pointer;
+    flex: none;
+    inline-size: 16px;
+    margin: 0;
+}
+
+.check input:checked {
+    background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5 5.5-6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+    border-color: var(--accent);
+}
+
+.check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check input:disabled, .check input:disabled + span { cursor: default; opacity: 0.4; }
+.f .fsw { block-size: 14px; border-radius: 3px; flex: none; inline-size: 14px; margin-inline-start: -2px; }
+.colorfield { cursor: pointer; inline-size: 100%; margin-block-start: 8px; text-align: start; }
+.colorfield .cf-swatch { block-size: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); flex: none; inline-size: 14px; }
+.colorfield .cf-hex { color: var(--text); font-variant-numeric: tabular-nums; text-transform: uppercase; }
 .key-tol-only { margin-block-start: 6px; }
 .swatch.none { background: linear-gradient(to top right, #fff calc(50% - 1px), #e0443e calc(50% - 1px), #e0443e calc(50% + 1px), #fff calc(50% + 1px)) !important; }
 
@@ -1165,6 +1198,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     .btn { block-size: 44px; font-size: 14px; }
     .section { padding: 14px 16px 16px; }
     .section h2 { font-size: 15px; }
+    .check { font-size: 14px; min-block-size: 36px; }
+    .check input { block-size: 20px; inline-size: 20px; }
     .section > h2 + * { margin-block-start: 14px; }
     .grid { gap: 8px; }
     .note, .seg-label, .colorrow span, .panel-foot { font-size: 13px; }
@@ -1506,19 +1541,18 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <h2>Images</h2>
         <div class="grid">
             <label class="f" data-key="radius" data-min="0" data-max="400" data-step="1" title="Corner radius"><span>Radius</span><input /></label>
-            <label class="f" data-key="borderWidth" data-min="0" data-max="120" data-step="1"><span>Border</span><input /></label>
+            <label class="f" data-key="borderWidth" data-min="0" data-max="120" data-step="1"><button class="swatch fsw" data-color="borderColor" title="Border color"></button><span>Border</span><input /></label>
         </div>
-        <div class="opts">
-            <div class="colorrow opt" title="Make every image a circle or oval, whatever its size"><span>Fully round</span><button class="toggle" id="roundToggle"></button></div>
-            <div class="colorrow opt" title="Color of the border around each image"><span>Border color</span><button class="swatch" data-color="borderColor" title="Border color"></button></div>
-            <div class="colorrow opt" title="Fill shows behind transparent parts of images"><span>Fill</span><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button><button class="toggle" id="fillToggle"></button></div>
+        <div class="checks">
+            <label class="check" title="Make every image a circle or oval, whatever its size"><input type="checkbox" id="roundToggle" /><span>Fully round</span></label>
+            <div class="checkrow" title="Fill shows behind transparent parts of images"><label class="check"><input type="checkbox" id="fillToggle" /><span>Fill</span></label><button class="swatch" id="fillSwatch" data-color="fillColor" title="Fill color"></button></div>
         </div>
         <div class="seg-label spaced" title="How images mix with the background and with each other. Multiply and Screen have no effect when the background is transparent.">Blend</div>
         <div class="seg" data-key="imageBlend"></div>
-        <div class="opts">
-            <div class="colorrow opt" title="Show each image as its negative. Borders and fills are not inverted. Pair with Screen to turn dark line art on white into light lines on a dark background."><span>Invert colors</span><button class="toggle" id="invertToggle"></button></div>
-            <div class="colorrow opt" title="Show images in black and white. Borders and fills keep their colors."><span>Grayscale</span><button class="toggle" id="grayToggle"></button></div>
-            <div class="colorrow opt" title="Make a plain background color around each image see-through, so only the subject shows. Images that already have transparency are left as they are. Outline fit in the Packed layout does this automatically."><span>Remove background</span><button class="toggle" id="keyToggle"></button></div>
+        <div class="checks">
+            <label class="check" title="Show each image as its negative. Borders and fills are not inverted. Pair with Screen to turn dark line art on white into light lines on a dark background."><input type="checkbox" id="invertToggle" /><span>Invert colors</span></label>
+            <label class="check" title="Show images in black and white. Borders and fills keep their colors."><input type="checkbox" id="grayToggle" /><span>Grayscale</span></label>
+            <label class="check" title="Make a plain background color around each image see-through, so only the subject shows. Images that already have transparency are left as they are. Outline fit in the Packed layout does this automatically."><input type="checkbox" id="keyToggle" /><span>Remove background</span></label>
         </div>
         <div class="grid key-tol-only">
             <label class="f wide" data-key="packTol" data-min="0" data-max="0.5" data-step="0.01" data-drag="0.002" data-scale="100" data-unit="%" title="How different a color can be from the color around the edges and still count as background"><span>Background tolerance</span><input /></label>
@@ -1528,15 +1562,15 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <h2>Shadow <button class="toggle" data-switch="shadowOn" aria-label="Shadow"></button></h2>
         <div class="grid">
             <label class="f" data-key="shadowBlur" data-min="0" data-max="600" data-step="1"><span>Blur</span><input /></label>
-            <label class="f" data-key="shadowOpacity" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><span>Opacity</span><input /></label>
+            <label class="f" data-key="shadowOpacity" data-min="0" data-max="1" data-step="0.01" data-scale="100" data-unit="%"><button class="swatch fsw" data-color="shadowColor" title="Shadow color"></button><span>Opacity</span><input /></label>
             <label class="f" data-key="shadowX" data-min="-600" data-max="600" data-step="1"><span>X</span><input /></label>
             <label class="f" data-key="shadowY" data-min="-600" data-max="600" data-step="1"><span>Y</span><input /></label>
-            <div class="colorrow opt wide"><span>Color</span><button class="swatch" data-color="shadowColor" title="Shadow color"></button></div>
         </div>
     </div>
     <div class="section">
-        <h2>Background <button class="swatch solid-only" data-color="background" title="Background color"></button></h2>
+        <h2>Background</h2>
         <div class="seg" data-key="bgType"></div>
+        <button class="f colorfield solid-only" id="bgField" data-color="background" title="Background color"><span class="cf-swatch"></span><span class="cf-hex"></span></button>
         <div class="grad-only">
             <div id="gradBar">
                 <div class="gb-track" title="Click to add a color stop"><div class="gb-fill"></div></div>
@@ -1557,8 +1591,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <div class="grid">
             <label class="f" data-key="lightHighlights" data-min="0" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How bright and tinted the area near the light gets"><span>Highlights</span><input /></label>
             <label class="f" data-key="lightShadows" data-min="0" data-max="1" data-step="0.01" data-drag="0.004" data-scale="100" data-unit="%" title="How dark the areas far from the light get"><span>Shadows</span><input /></label>
-            <label class="f wide" data-key="lightSpread" data-min="0.05" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How far the light reaches, relative to the size of the wall"><span>Reach</span><input /></label>
-            <div class="colorrow opt wide"><span>Color</span><button class="swatch" data-color="lightColor" title="Light color"></button></div>
+            <label class="f wide" data-key="lightSpread" data-min="0.05" data-max="4" data-step="0.01" data-drag="0.005" data-scale="100" data-unit="%" title="How far the light reaches, relative to the size of the wall"><button class="swatch fsw" data-color="lightColor" title="Light color"></button><span>Reach</span><input /></label>
         </div>
         <p class="note">Use the Light tool (<kbd>G</kbd>) to drag the light around. Image shadows point away from it.</p>
     </div>
@@ -1598,7 +1631,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <label class="f" data-key="exportPx" data-min="100" data-max="16384" data-step="1" data-unit="px" data-noscrub="1" title="Type the size in pixels"><span>Size</span><input inputmode="numeric" /></label>
             <div class="seg wide" data-key="exportPx"></div>
             <div class="seg wide" data-key="exportFormat"></div>
-            <div class="colorrow opt wide" title="Leave the background empty so the export can be placed on anything. Not available for JPG."><span>Transparent background</span><button class="toggle" id="transToggle"></button></div>
+            <label class="check wide" title="Leave the background empty so the export can be placed on anything. Not available for JPG."><input type="checkbox" id="transToggle" /><span>Transparent background</span></label>
             <div class="row wide"><button class="btn primary" id="download">Download PNG</button><button class="btn" id="copy" title="Copy a PNG to the clipboard (C)">Copy</button></div>
         </div>
         <p class="note" id="exportInfo"></p>
@@ -8111,7 +8144,7 @@ function paintSample(sample) {
 
 // Settings and UI
 
-const fieldEls = $$(".f:not(.pf)");
+const fieldEls = $$(".f:not(.pf):not(.colorfield)");
 const scrubCursor = $("#scrubCursor");
 let activeScrub = null;
 window.addEventListener("pointermove", (e) => {
@@ -8164,6 +8197,10 @@ function fmt(el, v) {
 
 function setSwitch(sel, on) {
     const el = $(sel);
+    if (el.type === "checkbox") {
+        el.checked = on;
+        return;
+    }
     el.classList.toggle("on", on);
     el.setAttribute("aria-checked", on ? "true" : "false");
 }
@@ -8189,6 +8226,8 @@ function updateUI() {
     $("#fillSwatch").classList.toggle("none", !S.fillOn);
     $$(".section[data-toggle]").forEach((sec) => sec.classList.toggle("off", !S[sec.dataset.toggle]));
     setSwitch("#lightToggle", S.lightOn);
+    $("#bgField .cf-swatch").style.background = S.background;
+    $("#bgField .cf-hex").textContent = S.background.replace("#", "");
     $$("[data-switch]").forEach((b) => {
         b.classList.toggle("on", !!S[b.dataset.switch]);
         b.setAttribute("aria-checked", S[b.dataset.switch] ? "true" : "false");
@@ -8325,10 +8364,12 @@ fieldEls.forEach((el) => {
         }
     };
     el.addEventListener("click", (e) => {
+        if (e.target.closest(".swatch")) return;
         if (e.target !== input || document.activeElement !== input) e.preventDefault();
     });
     el.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
+        if (e.target.closest(".swatch")) return;
         if (el.dataset.noscrub) {
             if (e.target !== input) {
                 e.preventDefault();
@@ -8657,7 +8698,7 @@ colorEls.forEach((el) => {
 });
 
 document.addEventListener("pointerdown", (e) => {
-    if (picker.anchor && !picker.el.contains(e.target) && !e.target.closest(".swatch[data-color], #stopSwatch, #gradBar")) closePicker();
+    if (picker.anchor && !picker.el.contains(e.target) && !e.target.closest(".swatch[data-color], #stopSwatch, #gradBar, #bgField")) closePicker();
 });
 
 // Gradient stops
@@ -10232,6 +10273,10 @@ $("#infoBtn").addEventListener("click", () => setInfoOpen(!infoOpen));
 $("#infoClose").addEventListener("click", () => setInfoOpen(false));
 renderInfo();
 $("#lightToggle").addEventListener("click", toggleLight);
+$("#bgField").addEventListener("click", (e) => {
+    e.stopPropagation();
+    openPicker($("#bgField"));
+});
 $$("[data-switch]").forEach((b) => b.addEventListener("click", () => {
     const key = b.dataset.switch;
     const on = !S[key];
