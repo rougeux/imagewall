@@ -4858,7 +4858,7 @@ function updateOverlays(w, h, fr, mats) {
     } else {
         focusEl.style.display = "none";
     }
-    $("#exportInfo").textContent = exportNote();
+    scheduleExportNote();
 }
 
 const BYTES_PER_PX = { png: 1.4, jpeg: 0.2, webp: 0.12 };
@@ -4888,6 +4888,18 @@ function exportSharpLimit(W, H, fr) {
     const r75 = ratios[Math.floor(ratios.length * 0.75)];
     const limit = r75 > 0 ? (S.exportDim === "height" ? H : W) * 1.4 / r75 : Infinity;
     return { limit, more: scaled > ratios.length / 2 };
+}
+
+let exportNoteTimer = 0;
+
+function scheduleExportNote() {
+    if (exportNoteTimer) return;
+    exportNoteTimer = setTimeout(() => {
+        exportNoteTimer = 0;
+        const el = $("#exportInfo");
+        const note = exportNote();
+        if (el.textContent !== note) el.textContent = note;
+    }, 250);
 }
 
 function exportNote() {
@@ -5502,7 +5514,7 @@ async function loadSources(items, label, opts = {}) {
     let lastYield = performance.now();
     const worker = async () => {
         while (queue.length && token === loadToken) {
-            if (performance.now() - lastYield > 30) {
+            if (performance.now() - lastYield > 12) {
                 await new Promise((r) => setTimeout(r, 0));
                 lastYield = performance.now();
                 if (token !== loadToken) return;
