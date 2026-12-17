@@ -367,17 +367,21 @@ body:not(.legacy-folder) .folder-note { display: none; }
 }
 
 body.panel-hidden #panel { display: none; }
-.section { border-block-end: 1px solid var(--line-2); padding: 12px 14px 14px; }
+.section { border-block-end: 1px solid var(--line); padding: 16px 14px 20px; }
 
 .section h2 {
     align-items: center;
+    color: var(--text);
     display: flex;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 600;
     gap: 8px;
     justify-content: space-between;
-    margin: 0 0 8px;
+    margin: 0;
+    min-block-size: 24px;
 }
+
+.section > h2 + * { margin-block-start: 12px; }
 
 .grid { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
 .wide { grid-column: 1 / -1; }
@@ -1158,7 +1162,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
     .toggle { --knob: 22px; block-size: 26px; inline-size: 46px; }
     .btn { block-size: 44px; font-size: 14px; }
     .section { padding: 14px 16px 16px; }
-    .section h2 { font-size: 13px; margin-block-end: 10px; }
+    .section h2 { font-size: 15px; }
+    .section > h2 + * { margin-block-start: 14px; }
     .grid { gap: 8px; }
     .note, .seg-label, .colorrow span, .panel-foot { font-size: 13px; }
     .menu { min-inline-size: 260px; }
