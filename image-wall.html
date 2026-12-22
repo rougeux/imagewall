@@ -9138,7 +9138,7 @@ function avoidMud(h) {
 }
 
 function randomBackdrop() {
-    const band = weighted([[30, "neutral"], [25, "deep"], [25, "airy"], [10, "rich"], [20, "images"]]);
+    const band = weighted([[18, "neutral"], [20, "deep"], [18, "airy"], [16, "rich"], [16, "vivid"], [12, "images"]]);
     let hue = rand(0, 360);
     let L;
     let C;
@@ -9146,23 +9146,27 @@ function randomBackdrop() {
         const wh = wallHue();
         if (wh !== null) hue = Math.random() < 0.5 ? wh : (wh + 180) % 360;
         const dark = Math.random() < 0.5;
-        L = dark ? rand(0.2, 0.32) : rand(0.88, 0.95);
-        C = dark ? rand(0.03, 0.07) : rand(0.02, 0.045);
+        L = dark ? rand(0.22, 0.34) : rand(0.86, 0.94);
+        C = dark ? rand(0.06, 0.11) : rand(0.04, 0.07);
     } else if (band === "neutral") {
         const t = Math.random();
         L = t < 0.45 ? rand(0.16, 0.27) : t < 0.9 ? rand(0.92, 0.97) : rand(0.55, 0.68);
         C = rand(0.003, 0.015);
     } else if (band === "deep") {
-        L = rand(0.18, 0.32);
-        C = rand(0.03, 0.08);
+        L = rand(0.2, 0.34);
+        C = rand(0.07, 0.13);
         hue = avoidMud(hue);
     } else if (band === "airy") {
-        L = rand(0.88, 0.95);
-        C = rand(0.02, 0.05);
-    } else {
+        L = rand(0.86, 0.94);
+        C = rand(0.04, 0.08);
+    } else if (band === "rich") {
         L = rand(0.45, 0.62);
-        C = rand(0.07, 0.12);
+        C = rand(0.11, 0.17);
         hue = avoidMud(hue);
+    } else {
+        L = rand(0.58, 0.74);
+        C = rand(0.16, 0.24);
+        if (L < 0.66) hue = avoidMud(hue);
     }
     if (band === "images" && L < 0.5) hue = avoidMud(hue);
     return { L, C, h: hue };
