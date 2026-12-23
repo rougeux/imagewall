@@ -1583,6 +1583,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide grid-only grid-align" data-key="gridAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
             <div class="seg wide overlap-only" data-key="stacking"></div>
+            <div class="seg wide arcs-only overlap-only" data-key="arcStack"></div>
             <button class="btn wide pile-only" id="reroll" title="New random positions and rotations">Randomize positions</button>
             <button class="btn wide" id="rerollSizes" title="New random sizes">Randomize sizes</button>
             <button class="btn wide not-pile not-packed rot-only" id="rerollRot" title="New random rotations">Randomize rotations</button>
@@ -1793,6 +1794,7 @@ const DEFAULTS = {
     packFit: "box",
     packTol: 0.12,
     stacking: "order",
+    arcStack: "inner",
     stackSeed: 1,
     rotation: 0,
     laneAlign: "center",
@@ -1896,6 +1898,10 @@ const SEGMENTS = {
         { v: "order", label: "In order", icon: '<rect x="2" y="2" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="7" y="7" width="7" height="7" rx="1" fill="currentColor" />', title: "Later images sit on top of earlier ones" },
         { v: "reverse", label: "Reversed", icon: '<rect x="7" y="7" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor" />', title: "Earlier images sit on top of later ones" },
         { v: "random", label: "Random", icon: '<rect x="2" y="7" width="7" height="7" rx="1" /><rect x="7" y="2" width="7" height="7" rx="1" fill="currentColor" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" />', title: "Random stacking. Click again for a new random order." }
+    ] },
+    arcStack: { items: [
+        { v: "inner", label: "Inner on top", icon: '<path d="M1.5 13.5a6.5 6.5 0 0 1 13 0" /><path d="M4.5 13.5a3.5 3.5 0 0 1 7 0" stroke-width="2.6" />', title: "Inner arcs sit on top of outer arcs" },
+        { v: "outer", label: "Outer on top", icon: '<path d="M1.5 13.5a6.5 6.5 0 0 1 13 0" stroke-width="2.6" /><path d="M4.5 13.5a3.5 3.5 0 0 1 7 0" />', title: "Outer arcs sit on top of inner arcs" }
     ] },
     gridRatio: { items: [
         { v: 1, label: "Square", title: "Square boxes" },
@@ -4425,12 +4431,19 @@ function shuffle() {
 }
 
 function stackOrder() {
-    if (S.layout === "arcs" && S.stacking !== "random") {
+    if (S.layout === "arcs") {
+        const rowDir = S.arcStack === "outer" ? 1 : -1;
         const dir = S.stacking === "reverse" ? -1 : 1;
-        return order.slice().sort((a, b) => ((b.arcRow || 0) - (a.arcRow || 0)) || dir * ((a.arcCol || 0) - (b.arcCol || 0)));
+        const rank = S.stacking === "random" ? randomStackRank() : null;
+        return order.slice().sort((a, b) => rowDir * ((a.arcRow || 0) - (b.arcRow || 0)) || (rank ? rank.get(a) - rank.get(b) : dir * ((a.arcCol || 0) - (b.arcCol || 0))));
     }
     if (S.stacking === "reverse") return order.slice().reverse();
     if (S.stacking !== "random") return order.slice();
+    const rank = randomStackRank();
+    return order.slice().sort((a, b) => rank.get(a) - rank.get(b));
+}
+
+function randomStackRank() {
     const counts = new Map();
     const rank = new Map();
     order.forEach((inst) => {
@@ -4438,7 +4451,7 @@ function stackOrder() {
         counts.set(inst.img, dup + 1);
         rank.set(inst, mulberry(hashStr(inst.img.uid + "#" + dup) ^ Math.imul(S.stackSeed + 7, 2246822519))());
     });
-    return order.slice().sort((a, b) => rank.get(a) - rank.get(b));
+    return rank;
 }
 
 function hitTest(px, py, exclude) {
@@ -8253,7 +8266,7 @@ segEls.forEach((el) => {
         const b = document.createElement("button");
         b.dataset.v = it.v;
         if (it.title) b.dataset.tip = it.title;
-        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "gridAlign" || el.dataset.key === "gridShape" || el.dataset.key === "stacking");
+        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "gridAlign" || el.dataset.key === "gridShape" || el.dataset.key === "stacking" || el.dataset.key === "arcStack");
         b.innerHTML = (it.icon ? '<svg viewBox="0 0 16 16">' + it.icon + "</svg>" : "") + (showLabel ? '<span style="margin-inline-start:' + (it.icon ? 5 : 0) + 'px">' + it.label + "</span>" : "");
         b.addEventListener("click", () => {
             if (el.dataset.key === "stacking" && it.v === "random" && S.stacking === "random") {
@@ -9078,6 +9091,7 @@ function applySettings(data, fromFile) {
         if (next.layout === "grid" && typeof src.gap === "number") next.gap = Math.round((src.gap * LANE) / w);
     }
     if (!/^#[0-9a-f]{6}$/i.test(next.sortColor)) next.sortColor = DEFAULTS.sortColor;
+    if (!["inner", "outer"].includes(next.arcStack)) next.arcStack = "inner";
     if (!(next.gridRatio === 0 || (next.gridRatio >= 0.2 && next.gridRatio <= 5))) next.gridRatio = 1;
     next.gridTiles = ["1", "2", "3", "4"].includes(String(next.gridTiles)) ? String(next.gridTiles) : "1";
     if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
