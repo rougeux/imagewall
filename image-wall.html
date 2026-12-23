@@ -268,6 +268,28 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
 .tb[hidden] { display: none; }
 .menuwrap { position: relative; }
 
+#findBar {
+    align-items: center;
+    background: var(--toolbar);
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--ring-line);
+    display: flex;
+    gap: 6px;
+    inset-block-start: 12px;
+    inset-inline-start: 50%;
+    padding: 4px 4px 4px 12px;
+    position: absolute;
+    transform: translateX(-50%);
+    z-index: 30;
+}
+
+#findBar[hidden] { display: none; }
+#findBar > svg { block-size: 16px; fill: none; flex: none; inline-size: 16px; stroke: var(--text-2); stroke-linecap: round; stroke-width: 1.5; }
+#findInput { background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; inline-size: 220px; outline: none; padding: 6px 0; }
+#findInput::-webkit-search-cancel-button { display: none; }
+#findCount { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; min-inline-size: 64px; text-align: end; white-space: nowrap; }
+#findClose { inline-size: 32px; justify-content: center; padding: 0; }
+
 .menu {
     background: var(--raised);
     border-radius: 10px;
@@ -1274,6 +1296,13 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
 <div id="stage">
     <aside id="infoPanel" aria-label="Image info"><div class="info-head"><h2>Info</h2><button class="tb" id="infoClose" title="Hide info (I)" aria-label="Hide info"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></div><div id="infoBody"></div></aside>
     <canvas id="gl" class="t-pan" role="img" aria-label="Preview of the image wall"></canvas>
+    <div id="findBar" role="search" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+        <input id="findInput" type="search" placeholder="Find by filename" aria-label="Find images by filename" autocomplete="off" spellcheck="false" />
+        <span id="findCount" aria-live="polite"></span>
+        <button class="tb" id="findSelect" title="Select all matches (Enter)">Select</button>
+        <button class="tb" id="findClose" title="Close (Esc)" aria-label="Close find"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+    </div>
     <div id="frame"><span></span></div>
     <div id="focus"><div class="ring"></div><div class="dot"></div></div>
     <div id="lightMark"></div>
@@ -1427,6 +1456,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                         <li><svg class="gi" viewBox="0 0 24 24"><path d="M6 4l11 5.2-4.9 1.3-2 4.9z" /><path d="M17 15v6M14 18h6" /></svg><b><kbd>Shift</kbd> + click</b><span>Add or remove an image. <kbd class="k-mod">Ctrl</kbd> works too.</span></li>
                         <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="3.5" y="4.5" width="17" height="13" rx="1.5" /><path d="M14 13l6 2.8-2.7.7-1.1 2.7z" /></svg><b><kbd>Shift</kbd> + drag</b><span>Box-select with any tool, without moving the view</span></li>
                         <li><svg class="gi" viewBox="0 0 24 24"><rect x="4" y="6" width="10" height="12" rx="1.5" /><path d="M17 12h4M19.5 10l1.5 2-1.5 2" /></svg><b>Drag an image</b><span>Move it with the Arrange tool</span></li>
+                        <li><svg class="gi" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg><b><kbd class="k-mod">Ctrl</kbd> + <kbd>F</kbd></b><span>Find images by filename. <kbd>Enter</kbd> selects the matches.</span></li>
                         <li><svg class="gi" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12" /></svg><b><kbd>Delete</kbd></b><span>Remove the selected images</span></li>
                         <li><svg class="gi" viewBox="0 0 24 24"><rect class="dash" x="4" y="5" width="16" height="14" rx="1.5" /><path d="M9 10l6 6M15 10l-6 6" /></svg><b><kbd>Esc</kbd></b><span>Deselect, or click empty space</span></li>
                     </ul>
@@ -1439,6 +1469,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
                         <dt><kbd>L</kbd></dt><dd>Next layout</dd>
                         <dt><kbd>S</kbd></dt><dd>Shuffle</dd>
                         <dt><kbd>R</kbd></dt><dd>Randomize</dd>
+                        <dt><kbd class="k-mod">Ctrl</kbd><kbd>F</kbd></dt><dd>Find by filename</dd>
                         <dt><kbd>P</kbd></dt><dd>Presets</dd>
                         <dt><kbd>E</kbd></dt><dd>Download</dd>
                         <dt><kbd>C</kbd></dt><dd>Copy as PNG</dd>
@@ -2135,6 +2166,7 @@ uniform float u_fillOn;
 uniform float u_imgAspect;
 uniform float u_alpha;
 uniform float u_sel;
+uniform float u_find;
 uniform float u_selW;
 uniform float u_invert;
 uniform float u_gray;
@@ -2188,6 +2220,11 @@ void main() {
         float ring = clamp(0.5 - (d - u_selW) / max(fwidth(d), 1e-4), 0.0, 1.0) * u_alpha;
         o += vec4(blue, 1.0) * ring * (1.0 - o.a);
     }
+    if (u_find > 0.5 && u_sel < 0.5) {
+        float ring = clamp(0.5 - (d - u_selW) / max(fwidth(d), 1e-4), 0.0, 1.0) * u_alpha;
+        o += vec4(0.96, 0.66, 0.15, 1.0) * ring * (1.0 - o.a);
+    }
+    if (u_find < -0.5) o *= 0.22;
 }`;
 
 const SHADOW_VS = `#version 300 es
@@ -4767,9 +4804,11 @@ function renderScene(set, W, H, outFbo, mats, opts) {
         gl.uniform1f(cu.u_imgAspect, inst.img.aspect);
         gl.uniform1f(cu.u_alpha, inst.alpha);
         const sel = opts.showSel && selection.has(inst);
+        const fm = opts.showSel && findActive() ? (findSet.has(inst) ? 1 : -1) : 0;
         gl.uniform1f(cu.u_sel, sel ? 1 : 0);
+        gl.uniform1f(cu.u_find, fm);
         gl.uniform1f(cu.u_selW, opts.pad);
-        gl.uniform1f(cu.u_pad, sel ? opts.pad * 2 : opts.pad);
+        gl.uniform1f(cu.u_pad, sel || fm > 0 ? opts.pad * 2 : opts.pad);
         const sh = keyShape(inst);
         bindMask(sh);
         gl.uniform1f(cu.u_keyOn, sh ? 1 : 0);
@@ -10025,6 +10064,58 @@ canvas.addEventListener("wheel", (e) => {
     zoomAt(p.x, p.y, Math.exp(clamp(d, -300, 300) * speed));
 }, { passive: false });
 
+let findSet = new Set();
+
+function findActive() {
+    return !$("#findBar").hidden && $("#findInput").value.trim() !== "";
+}
+
+function updateFind() {
+    const q = $("#findInput").value.trim().toLowerCase();
+    findSet = new Set(q ? order.filter((inst) => inst.img.name.toLowerCase().includes(q)) : []);
+    const unique = new Set([...findSet].map((inst) => inst.img)).size;
+    $("#findCount").textContent = q ? (findSet.size ? findSet.size + " of " + order.length : "No matches") : "";
+    $("#findCount").title = q && unique !== findSet.size ? unique + " different images" : "";
+    $("#findSelect").disabled = !findSet.size;
+    requestRender();
+}
+
+function openFind() {
+    $("#findBar").hidden = false;
+    $("#findInput").focus();
+    $("#findInput").select();
+    updateFind();
+}
+
+function closeFind() {
+    $("#findBar").hidden = true;
+    findSet = new Set();
+    $("#findInput").blur();
+    requestRender();
+}
+
+function selectFound() {
+    if (!findSet.size) return;
+    setTool("arrange");
+    selection.clear();
+    findSet.forEach((inst) => selection.add(inst));
+    updateSelectionUI();
+}
+
+$("#findInput").addEventListener("input", updateFind);
+$("#findInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        selectFound();
+    } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFind();
+    }
+});
+$("#findSelect").addEventListener("click", selectFound);
+$("#findClose").addEventListener("click", closeFind);
+
 function isTyping(e) {
     const t = e.target;
     return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA") && t.type !== "color";
@@ -10045,6 +10136,12 @@ window.addEventListener("keydown", (e) => {
         $("#about").classList.remove("show");
         $$(".menu").forEach((m) => m.classList.remove("show"));
         hideTip();
+    }
+    const findMod = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "f";
+    if (findMod && order.length && !document.querySelector("#help.show, #about.show")) {
+        e.preventDefault();
+        openFind();
+        return;
     }
     if (isTyping(e)) return;
     const mod = e.metaKey || e.ctrlKey;
