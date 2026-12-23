@@ -3023,6 +3023,7 @@ function arcSlots(n, gap) {
     const rowStep = Math.max(LANE * 0.2, LANE * 1.35 + gap);
     let radius = LANE * 2.4 * clamp(140 * DEG / sweep, 0.6, 8);
     let i = 0;
+    let row = 0;
     while (i < n) {
         let step = Math.max(LANE * 0.1, LANE * 0.95 + gap) / radius;
         const cap = Math.max(1, full ? Math.floor(sweep / step) : Math.floor(sweep / step) + 1);
@@ -3030,9 +3031,10 @@ function arcSlots(n, gap) {
         if (full) step = sweep / count;
         for (let j = 0; j < count; j++) {
             const th = full ? j * step : (j - (count - 1) / 2) * step;
-            slots.push({ x: radius * Math.sin(th), y: -radius * Math.cos(th), a: -th });
+            slots.push({ x: radius * Math.sin(th), y: -radius * Math.cos(th), a: -th, row, col: j });
         }
         i += count;
+        row++;
         radius += rowStep;
     }
     return slots;
@@ -3782,6 +3784,8 @@ function positionFree(n, gap) {
             x = sl.x;
             y = sl.y;
             ang = sl.a + rot * 0.5;
+            inst.arcRow = sl.row;
+            inst.arcCol = sl.col;
         }
         inst.tx = x;
         inst.ty = -y;
@@ -4402,6 +4406,10 @@ function shuffle() {
 }
 
 function stackOrder() {
+    if (S.layout === "arcs" && S.stacking !== "random") {
+        const list = order.slice().sort((a, b) => ((b.arcRow || 0) - (a.arcRow || 0)) || ((a.arcCol || 0) - (b.arcCol || 0)));
+        return S.stacking === "reverse" ? list.reverse() : list;
+    }
     if (S.stacking === "reverse") return order.slice().reverse();
     if (S.stacking !== "random") return order.slice();
     const counts = new Map();
