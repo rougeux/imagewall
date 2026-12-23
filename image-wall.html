@@ -4426,8 +4426,8 @@ function shuffle() {
 
 function stackOrder() {
     if (S.layout === "arcs" && S.stacking !== "random") {
-        const list = order.slice().sort((a, b) => ((b.arcRow || 0) - (a.arcRow || 0)) || ((a.arcCol || 0) - (b.arcCol || 0)));
-        return S.stacking === "reverse" ? list.reverse() : list;
+        const dir = S.stacking === "reverse" ? -1 : 1;
+        return order.slice().sort((a, b) => ((b.arcRow || 0) - (a.arcRow || 0)) || dir * ((a.arcCol || 0) - (b.arcCol || 0)));
     }
     if (S.stacking === "reverse") return order.slice().reverse();
     if (S.stacking !== "random") return order.slice();
