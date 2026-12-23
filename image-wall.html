@@ -706,7 +706,7 @@ body:not(.layout-packed) .packed-only, body.layout-packed .not-packed, body.layo
 body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, body:not(.pack-min) .pack-min-only { display: none; }
 body:not(.pack-varied) .pack-varied-only, body:not(.pack-loose) .pack-loose-only, body:not(.keying) .key-tol-only { display: none; }
 body:not(.layout-free) .free-only { display: none; }
-body.layout-free .lane-only, body.layout-pile .cols-only, body.layout-spiral .cols-only, body.layout-arcs .cols-only { display: none; }
+body.layout-free .lane-only, body.layout-pile .cols-only, body.layout-spiral .cols-only, body.layout-packed .cols-only { display: none; }
 body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body:not(.layout-pile) .pile-only, body.layout-pile .not-pile, body.layout-pile .no-pile, body:not(.has-rotation) .rot-only { display: none; }
 .mini { background: var(--control); border: 0; border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 500; padding: 3px 8px; }
 .mini:hover { background: var(--control-hover); }
@@ -1550,7 +1550,7 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <h2>Layout</h2>
         <div class="grid">
             <div class="seg wide" data-key="layout"></div>
-            <label class="f cols-only" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span>Lanes</span><input /></label>
+            <label class="f cols-only" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span id="lanesLabel">Lanes</span><input /></label>
             <label class="f no-pile" data-key="gap" data-min="-360" data-max="600" data-step="1" title="Space between images. Negative values make them overlap."><span>Gap</span><input /></label>
             <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <label class="f" data-key="repeat" data-min="1" data-max="30" data-step="1" data-drag="0.05" data-unit="&times;"><span>Repeat</span><input /></label>
@@ -3016,27 +3016,46 @@ function mulberry(a) {
     };
 }
 
+function arcCounts(n, L, sweep, full) {
+    const P = LANE * 0.95;
+    const D = LANE * 1.35;
+    const r0 = Math.max(LANE * 1.6, ((n - (full ? 0 : L)) * P / sweep - D * L * (L - 1) / 2) / L);
+    const radii = Array.from({ length: L }, (_, k) => r0 + k * D);
+    const total = radii.reduce((a, v) => a + v, 0);
+    const counts = radii.map((rad) => Math.max(1, Math.floor(n * rad / total)));
+    let left = n - counts.reduce((a, v) => a + v, 0);
+    const rema = radii.map((rad, k) => [n * rad / total - Math.floor(n * rad / total), k]).sort((x, y) => y[0] - x[0]);
+    for (let i = 0; left > 0; i = (i + 1) % L) {
+        counts[rema[i][1]]++;
+        left--;
+    }
+    for (let k = L - 1; left < 0 && k >= 0; k--) {
+        while (left < 0 && counts[k] > 1) {
+            counts[k]--;
+            left++;
+        }
+    }
+    return counts.sort((x, y) => x - y);
+}
+
 function arcSlots(n, gap) {
     const slots = [];
     const sweep = clamp(S.arcAngle, 10, 360) * DEG;
     const full = sweep >= 359 * DEG;
-    const rowStep = Math.max(LANE * 0.2, LANE * 1.35 + gap);
-    let radius = LANE * 2.4 * clamp(140 * DEG / sweep, 0.6, 8);
-    let i = 0;
-    let row = 0;
-    while (i < n) {
-        let step = Math.max(LANE * 0.1, LANE * 0.95 + gap) / radius;
-        const cap = Math.max(1, full ? Math.floor(sweep / step) : Math.floor(sweep / step) + 1);
-        const count = Math.min(cap, n - i);
-        if (full) step = sweep / count;
+    const L = Math.max(1, Math.min(n, Math.round(S.lanes) || 1));
+    const counts = arcCounts(n, L, sweep, full);
+    const P = Math.max(LANE * 0.1, LANE * 0.95 + gap);
+    const D = Math.max(LANE * 0.2, LANE * 1.35 + gap);
+    let radius = 0;
+    counts.forEach((count, row) => {
+        const need = P * (full ? count : count - 1) / sweep;
+        radius = row === 0 ? Math.max(need, LANE * 0.8) : Math.max(need, radius + D);
+        const step = count > 1 ? sweep / (full ? count : count - 1) : 0;
         for (let j = 0; j < count; j++) {
-            const th = full ? j * step : (j - (count - 1) / 2) * step;
+            const th = full ? j * step : (count > 1 ? -sweep / 2 + j * step : 0);
             slots.push({ x: radius * Math.sin(th), y: -radius * Math.cos(th), a: -th, row, col: j });
         }
-        i += count;
-        row++;
-        radius += rowStep;
-    }
+    });
     return slots;
 }
 
@@ -8293,6 +8312,7 @@ function updateUI() {
     $("#fillSwatch").classList.toggle("none", !S.fillOn);
     $$(".section[data-toggle]").forEach((sec) => sec.classList.toggle("off", !S[sec.dataset.toggle]));
     setSwitch("#lightToggle", S.lightOn);
+    $("#lanesLabel").textContent = S.layout === "arcs" ? "Arcs" : "Lanes";
     $("#bgField .cf-swatch").style.background = S.background;
     $("#bgField .cf-hex").textContent = S.background.replace("#", "");
     $$("[data-switch]").forEach((b) => {
