@@ -28,6 +28,7 @@ To use it offline, download `image-wall.html` and open it in your browser. Every
   - Same, original, varied, or ordered sizes
   - Sorting always wins: color and brightness sorts spread out from the fill point, and grid sorts keep their two-dimensional arrangement
 - Sorting by name, size, and many color methods: hue, accent hue, brightness, colorfulness, warm to cool, calm to busy, closest to a color you pick, and similarity maps
+- Find images by filename to highlight and select them
 - Spin, tilt, roll, and lens controls
 - Individual image moving and removal
 - Rounded or fully round corners, borders, fills, and shadows
