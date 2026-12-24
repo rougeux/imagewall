@@ -3035,23 +3035,29 @@ function mulberry(a) {
 function arcCounts(n, L, sweep, full) {
     const P = LANE * 0.95;
     const D = LANE * 1.35;
-    const r0 = Math.max(LANE * 1.6, ((n - (full ? 0 : L)) * P / sweep - D * L * (L - 1) / 2) / L);
+    const base = full ? 0 : 1;
+    const spans = Math.max(0, n - base * L);
+    const r0 = Math.max(LANE * 1.6, (spans * P / sweep - D * L * (L - 1) / 2) / L);
     const radii = Array.from({ length: L }, (_, k) => r0 + k * D);
     const total = radii.reduce((a, v) => a + v, 0);
-    const counts = radii.map((rad) => Math.max(1, Math.floor(n * rad / total)));
-    let left = n - counts.reduce((a, v) => a + v, 0);
-    const rema = radii.map((rad, k) => [n * rad / total - Math.floor(n * rad / total), k]).sort((x, y) => y[0] - x[0]);
+    const share = radii.map((rad) => spans * rad / total);
+    const counts = share.map((v) => Math.floor(v));
+    let left = spans - counts.reduce((a, v) => a + v, 0);
+    const order = share.map((v, k) => [v - Math.floor(v), k]).sort((x, y) => y[0] - x[0]);
     for (let i = 0; left > 0; i = (i + 1) % L) {
-        counts[rema[i][1]]++;
+        counts[order[i][1]]++;
         left--;
     }
-    for (let k = L - 1; left < 0 && k >= 0; k--) {
-        while (left < 0 && counts[k] > 1) {
-            counts[k]--;
-            left++;
+    if (full) {
+        for (let k = 0; k < L; k++) {
+            if (counts[k] > 0) continue;
+            const from = counts.indexOf(Math.max(...counts));
+            if (counts[from] < 2) break;
+            counts[from]--;
+            counts[k]++;
         }
     }
-    return counts.sort((x, y) => x - y);
+    return { counts: counts.map((c) => c + base).sort((x, y) => x - y), radii };
 }
 
 function arcSlots(n, gap) {
@@ -3059,13 +3065,10 @@ function arcSlots(n, gap) {
     const sweep = clamp(S.arcAngle, 10, 360) * DEG;
     const full = sweep >= 359 * DEG;
     const L = Math.max(1, Math.min(n, Math.round(S.arcs) || 1));
-    const counts = arcCounts(n, L, sweep, full);
-    const P = Math.max(LANE * 0.1, LANE * 0.95 + gap);
-    const D = Math.max(LANE * 0.2, LANE * 1.35 + gap);
-    let radius = 0;
+    const { counts, radii } = arcCounts(n, L, sweep, full);
+    const scale = Math.max(LANE * 0.1, LANE * 0.95 + gap) / (LANE * 0.95);
     counts.forEach((count, row) => {
-        const need = P * (full ? count : count - 1) / sweep;
-        radius = row === 0 ? Math.max(need, LANE * 0.8) : Math.max(need, radius + D);
+        const radius = radii[row] * scale;
         const step = count > 1 ? sweep / (full ? count : count - 1) : 0;
         for (let j = 0; j < count; j++) {
             const th = full ? j * step : (count > 1 ? -sweep / 2 + j * step : 0);
