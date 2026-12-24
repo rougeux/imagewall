@@ -478,6 +478,11 @@ body.panel-hidden #panel { display: none; }
 .seg button.on { background: var(--raised); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); color: var(--text); }
 .seg svg { block-size: 16px; fill: none; inline-size: 16px; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
 .seg-label { color: var(--text-2); font-size: 11px; margin-block: 2px -2px; }
+.stackbar { align-items: center; background: var(--control); border-radius: 7px; display: flex; padding: 2px; }
+.stackbar .seg { background: none; flex: 3; padding: 0; }
+
+.stackbar .seg + .stackbar-div + .seg { flex: 2; }
+.stackbar-div { background: color-mix(in srgb, var(--text-2) 30%, transparent); block-size: 16px; flex: none; inline-size: 1px; margin-inline: 4px; }
 .seg-label.spaced { margin-block: 12px 4px; }
 .checks { display: grid; gap: 2px; margin-block-start: 8px; }
 .checkrow { align-items: center; display: flex; gap: 8px; }
@@ -707,7 +712,7 @@ body:not(.pack-rect) .pack-rect-only, body:not(.pack-point) .pack-point-only, bo
 body:not(.pack-varied) .pack-varied-only, body:not(.pack-loose) .pack-loose-only, body:not(.keying) .key-tol-only { display: none; }
 body:not(.layout-free) .free-only { display: none; }
 body.layout-free .lane-only, body.layout-pile .cols-only, body.layout-spiral .cols-only, body.layout-packed .cols-only { display: none; }
-body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body:not(.layout-pile) .pile-only, body.layout-pile .not-pile, body.layout-pile .no-pile, body:not(.has-rotation) .rot-only { display: none; }
+body:not(.can-overlap) .overlap-only, body:not(.layout-arcs) .arcs-only, body.layout-arcs .not-arcs, body:not(.has-groups) .group-only, body:not(.layout-pile) .pile-only, body.layout-pile .not-pile, body.layout-pile .no-pile, body:not(.has-rotation) .rot-only { display: none; }
 .mini { background: var(--control); border: 0; border-radius: 5px; cursor: pointer; font-size: 11px; font-weight: 500; padding: 3px 8px; }
 .mini:hover { background: var(--control-hover); }
 .h2-tools { align-items: center; display: flex; gap: 8px; }
@@ -1550,7 +1555,8 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
         <h2>Layout</h2>
         <div class="grid">
             <div class="seg wide" data-key="layout"></div>
-            <label class="f cols-only" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span id="lanesLabel">Lanes</span><input /></label>
+            <label class="f cols-only not-arcs" data-key="lanes" data-min="1" data-max="200" data-step="1" data-drag="0.05"><span>Lanes</span><input /></label>
+            <label class="f arcs-only" data-key="arcs" data-min="1" data-max="60" data-step="1" data-drag="0.05" title="How many arcs the images are spread across"><span>Arcs</span><input /></label>
             <label class="f no-pile" data-key="gap" data-min="-360" data-max="600" data-step="1" title="Space between images. Negative values make them overlap."><span>Gap</span><input /></label>
             <label class="f not-packed" data-key="rotation" data-min="0" data-max="180" data-step="1" data-drag="0.5" data-unit="&deg;" title="Largest random rotation for each image"><span>Rotation</span><input /></label>
             <label class="f" data-key="repeat" data-min="1" data-max="30" data-step="1" data-drag="0.05" data-unit="&times;"><span>Repeat</span><input /></label>
@@ -1582,8 +1588,11 @@ kbd { background: var(--control); border-radius: 4px; font: inherit; padding: 0 
             <div class="seg wide lane-only not-grid" data-key="laneAlign"></div>
             <div class="seg wide grid-only grid-align" data-key="gridAlign"></div>
             <div class="seg-label wide overlap-only">Stacking</div>
-            <div class="seg wide overlap-only" data-key="stacking"></div>
-            <div class="seg wide arcs-only overlap-only" data-key="arcStack"></div>
+            <div class="stackbar wide overlap-only">
+                <div class="seg" data-key="stacking"></div>
+                <span class="stackbar-div group-only"></span>
+                <div class="seg group-only" data-key="groupStack"></div>
+            </div>
             <button class="btn wide pile-only" id="reroll" title="New random positions and rotations">Randomize positions</button>
             <button class="btn wide" id="rerollSizes" title="New random sizes">Randomize sizes</button>
             <button class="btn wide not-pile not-packed rot-only" id="rerollRot" title="New random rotations">Randomize rotations</button>
@@ -1794,7 +1803,8 @@ const DEFAULTS = {
     packFit: "box",
     packTol: 0.12,
     stacking: "order",
-    arcStack: "inner",
+    arcs: 4,
+    groupStack: "last",
     stackSeed: 1,
     rotation: 0,
     laneAlign: "center",
@@ -1868,7 +1878,7 @@ const CYCLES = {
 
 const APP_VERSION = "1.16";
 const KEEP_ON_PRESET = ["frame", "exportDim", "exportPx", "exportFormat", "exportTransparent", "textureSize", "colorSpace"];
-const LAYOUT_KEYS = new Set(["layout", "lanes", "gap", "stagger", "gridRatio", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
+const LAYOUT_KEYS = new Set(["layout", "lanes", "arcs", "gap", "stagger", "gridRatio", "gridFit", "spread", "rotation", "laneAlign", "gridAlign", "gridTiles", "gridShape", "arcAngle", "packShape", "packRatio", "packFrom", "packX", "packY", "packSize", "packMin", "packMethod", "packFit", "packTol"]);
 
 const ICONS = {
     columns: '<rect x="2" y="2" width="5" height="7" rx="1" /><rect x="9" y="2" width="5" height="4" rx="1" /><rect x="2" y="11" width="5" height="3" rx="1" /><rect x="9" y="8" width="5" height="6" rx="1" />',
@@ -1899,9 +1909,9 @@ const SEGMENTS = {
         { v: "reverse", label: "Reversed", icon: '<rect x="7" y="7" width="7" height="7" rx="1" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" /><rect x="2" y="2" width="7" height="7" rx="1" fill="currentColor" />', title: "Earlier images sit on top of later ones" },
         { v: "random", label: "Random", icon: '<rect x="2" y="7" width="7" height="7" rx="1" /><rect x="7" y="2" width="7" height="7" rx="1" fill="currentColor" /><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="#fff" />', title: "Random stacking. Click again for a new random order." }
     ] },
-    arcStack: { items: [
-        { v: "inner", label: "Inner on top", icon: '<path d="M1.5 13.5a6.5 6.5 0 0 1 13 0" /><path d="M4.5 13.5a3.5 3.5 0 0 1 7 0" stroke-width="2.6" />', title: "Inner arcs sit on top of outer arcs" },
-        { v: "outer", label: "Outer on top", icon: '<path d="M1.5 13.5a6.5 6.5 0 0 1 13 0" stroke-width="2.6" /><path d="M4.5 13.5a3.5 3.5 0 0 1 7 0" />', title: "Outer arcs sit on top of inner arcs" }
+    groupStack: { items: [
+        { v: "first", label: "First on top" },
+        { v: "last", label: "Last on top" }
     ] },
     gridRatio: { items: [
         { v: 1, label: "Square", title: "Square boxes" },
@@ -3048,7 +3058,7 @@ function arcSlots(n, gap) {
     const slots = [];
     const sweep = clamp(S.arcAngle, 10, 360) * DEG;
     const full = sweep >= 359 * DEG;
-    const L = Math.max(1, Math.min(n, Math.round(S.lanes) || 1));
+    const L = Math.max(1, Math.min(n, Math.round(S.arcs) || 1));
     const counts = arcCounts(n, L, sweep, full);
     const P = Math.max(LANE * 0.1, LANE * 0.95 + gap);
     const D = Math.max(LANE * 0.2, LANE * 1.35 + gap);
@@ -3886,6 +3896,8 @@ function positionGridTiles(cols, cellH, gap) {
             tw = a > w / h ? w : h * a;
             th = tw / a;
         }
+        inst.gridRow = r;
+        inst.gridCol = c;
         inst.tx = c * (bw + gap) + w / 2;
         inst.ty = -(r * (cellH + gap) + h / 2);
         inst.tw = tw;
@@ -3935,7 +3947,7 @@ function layout(reflow = false) {
     const gap = gapValue();
     const lanes = Math.max(1, Math.min(Math.round(S.lanes), n));
     const cellH = cellHeight();
-    const key = S.layout + ":" + lanes;
+    const key = S.layout + ":" + (S.layout === "arcs" ? Math.round(S.arcs) : lanes);
     const free = isFreeform();
     const keyChanged = key !== laneKey;
     if (reflow || keyChanged) order.forEach((i) => { i.free = null; });
@@ -4430,17 +4442,86 @@ function shuffle() {
     saveSoon();
 }
 
-function stackOrder() {
-    if (S.layout === "arcs") {
-        const rowDir = S.arcStack === "outer" ? 1 : -1;
-        const dir = S.stacking === "reverse" ? -1 : 1;
-        const rank = S.stacking === "random" ? randomStackRank() : null;
-        return order.slice().sort((a, b) => rowDir * ((a.arcRow || 0) - (b.arcRow || 0)) || (rank ? rank.get(a) - rank.get(b) : dir * ((a.arcCol || 0) - (b.arcCol || 0))));
+function stackCards(cards) {
+    return cards.map((c) => '<rect x="' + c[0] + '" y="' + c[1] + '" width="' + c[2] + '" height="' + c[2] + '" rx="1"' + (c[3] ? ' transform="rotate(' + c[3] + " " + (c[0] + c[2] / 2) + " " + (c[1] + c[2] / 2) + ')"' : "") + (c[4] ? ' fill="' + c[4] + '"' : "") + " />").join("");
+}
+
+function stackBarInfo() {
+    const lay = S.layout;
+    const axis = lay === "columns" || lay === "alternating" ? "down" : lay === "arcs" ? "arc" : "across";
+    const slots = axis === "down" ? [[3, 1, 7], [6, 4.5, 7], [3, 8, 7]] : axis === "arc" ? [[1, 6.5, 5.5, -30], [5.25, 3.5, 5.5, 0], [9.5, 6.5, 5.5, 30]] : [[1, 3, 7], [4.5, 6, 7], [8, 3, 7]];
+    const card = (k, fill) => slots[k].concat(slots[k].length === 3 ? [0, fill] : [fill]);
+    const where = { down: " in each column", across: lay === "grid" || lay === "rows" ? " in each row" : "", arc: " along each arc" }[axis];
+    const free = !stackGroups();
+    const later = free ? ["Later images on top", "Earlier images on top"] : axis === "down" ? ["Lower images on top", "Upper images on top"] : ["Images to the right on top", "Images to the left on top"];
+    const along = {
+        order: { icon: stackCards([card(0), card(1, "#fff"), card(2, "currentColor")]), tip: "In order. " + later[0] + where + "." },
+        reverse: { icon: stackCards([card(2), card(1, "#fff"), card(0, "currentColor")]), tip: "Reversed. " + later[1] + where + "." },
+        random: { icon: stackCards([card(0), card(2, "#fff"), card(1, "currentColor")]), tip: "Random" + (where ? where : "") + ". Click again to reshuffle." }
+    };
+    let group = {};
+    if (lay === "arcs") {
+        const ring = (r, on) => '<path d="M' + (8 - r) + ' 13.5a' + r + " " + r + " 0 0 1 " + 2 * r + ' 0"' + (on ? ' stroke-width="3"' : "") + " />";
+        group = { first: { icon: ring(3.2, false) + ring(6.2, true), tip: "Outer arcs on top" }, last: { icon: ring(6.2, false) + ring(3.2, true), tip: "Inner arcs on top" } };
+    } else if (lay === "columns" || lay === "alternating") {
+        const a = '<rect x="1.5" y="1.5" width="7" height="10.5" rx="1"';
+        const b = '<rect x="7.5" y="4" width="7" height="10.5" rx="1"';
+        group = { first: { icon: b + " />" + a + ' fill="currentColor" />', tip: "Left columns on top" }, last: { icon: a + " />" + b + ' fill="currentColor" />', tip: "Right columns on top" } };
+    } else {
+        const a = '<rect x="1.5" y="1.5" width="10.5" height="7" rx="1"';
+        const b = '<rect x="4" y="7.5" width="10.5" height="7" rx="1"';
+        group = { first: { icon: b + " />" + a + ' fill="currentColor" />', tip: "Upper rows on top" }, last: { icon: a + " />" + b + ' fill="currentColor" />', tip: "Lower rows on top" } };
     }
-    if (S.stacking === "reverse") return order.slice().reverse();
-    if (S.stacking !== "random") return order.slice();
-    const rank = randomStackRank();
-    return order.slice().sort((a, b) => rank.get(a) - rank.get(b));
+    return { stacking: along, groupStack: group };
+}
+
+let stackBarKey = "";
+
+function updateStackBar() {
+    const key = S.layout + ":" + S.gridShape + ":" + S.gridTiles;
+    document.body.classList.toggle("has-groups", !!stackGroups());
+    if (key === stackBarKey) return;
+    stackBarKey = key;
+    const info = stackBarInfo();
+    $$(".stackbar .seg").forEach((el) => {
+        const defs = info[el.dataset.key];
+        Array.from(el.children).forEach((b) => {
+            const d = defs[b.dataset.v];
+            if (!d) return;
+            b.innerHTML = '<svg viewBox="0 0 16 16">' + d.icon + "</svg>";
+            b.dataset.tip = d.tip;
+            b.setAttribute("aria-label", d.tip);
+        });
+    });
+}
+
+function stackGroups() {
+    if (S.layout === "arcs") return { group: (inst) => -(inst.arcRow || 0), along: (inst) => inst.arcCol || 0 };
+    if (S.layout === "grid") {
+        if (S.gridShape !== "hex" && +S.gridTiles > 1) return { group: (inst) => inst.gridRow || 0, along: (inst) => inst.gridCol || 0 };
+        const cols = laneCount();
+        return { group: (inst, i) => Math.floor(i / cols), along: (inst, i) => i };
+    }
+    if (isFreeform()) return null;
+    return { group: (inst) => inst.lane || 0, along: (inst, i) => i };
+}
+
+function stackOrder() {
+    const dir = S.stacking === "reverse" ? -1 : 1;
+    const rank = S.stacking === "random" ? randomStackRank() : null;
+    const dims = stackGroups();
+    if (!dims) {
+        if (rank) return order.slice().sort((a, b) => rank.get(a) - rank.get(b));
+        return dir < 0 ? order.slice().reverse() : order.slice();
+    }
+    const groupDir = S.groupStack === "first" ? -1 : 1;
+    const keys = new Map();
+    order.forEach((inst, i) => keys.set(inst, [dims.group(inst, i), rank ? rank.get(inst) : dir * dims.along(inst, i)]));
+    return order.slice().sort((a, b) => {
+        const ka = keys.get(a);
+        const kb = keys.get(b);
+        return groupDir * (ka[0] - kb[0]) || ka[1] - kb[1];
+    });
 }
 
 function randomStackRank() {
@@ -8266,7 +8347,7 @@ segEls.forEach((el) => {
         const b = document.createElement("button");
         b.dataset.v = it.v;
         if (it.title) b.dataset.tip = it.title;
-        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "gridAlign" || el.dataset.key === "gridShape" || el.dataset.key === "stacking" || el.dataset.key === "arcStack");
+        const showLabel = it.label && (!it.icon || el.dataset.key === "blurMode" || el.dataset.key === "gridFit" || el.dataset.key === "laneAlign" || el.dataset.key === "gridAlign" || el.dataset.key === "gridShape");
         b.innerHTML = (it.icon ? '<svg viewBox="0 0 16 16">' + it.icon + "</svg>" : "") + (showLabel ? '<span style="margin-inline-start:' + (it.icon ? 5 : 0) + 'px">' + it.label + "</span>" : "");
         b.addEventListener("click", () => {
             if (el.dataset.key === "stacking" && it.v === "random" && S.stacking === "random") {
@@ -8311,6 +8392,7 @@ $$(".toggle").forEach((el) => {
 });
 
 function updateUI() {
+    updateStackBar();
     fieldEls.forEach((el) => {
         const input = el.querySelector("input");
         if (document.activeElement !== input) input.value = fmt(el, val(el.dataset.key));
@@ -8325,7 +8407,6 @@ function updateUI() {
     $("#fillSwatch").classList.toggle("none", !S.fillOn);
     $$(".section[data-toggle]").forEach((sec) => sec.classList.toggle("off", !S[sec.dataset.toggle]));
     setSwitch("#lightToggle", S.lightOn);
-    $("#lanesLabel").textContent = S.layout === "arcs" ? "Arcs" : "Lanes";
     $("#bgField .cf-swatch").style.background = S.background;
     $("#bgField .cf-hex").textContent = S.background.replace("#", "");
     $$("[data-switch]").forEach((b) => {
@@ -9091,7 +9172,8 @@ function applySettings(data, fromFile) {
         if (next.layout === "grid" && typeof src.gap === "number") next.gap = Math.round((src.gap * LANE) / w);
     }
     if (!/^#[0-9a-f]{6}$/i.test(next.sortColor)) next.sortColor = DEFAULTS.sortColor;
-    if (!["inner", "outer"].includes(next.arcStack)) next.arcStack = "inner";
+    if (!["first", "last"].includes(next.groupStack)) next.groupStack = "last";
+    next.arcs = Number.isFinite(next.arcs) ? clamp(Math.round(next.arcs), 1, 60) : DEFAULTS.arcs;
     if (!(next.gridRatio === 0 || (next.gridRatio >= 0.2 && next.gridRatio <= 5))) next.gridRatio = 1;
     next.gridTiles = ["1", "2", "3", "4"].includes(String(next.gridTiles)) ? String(next.gridTiles) : "1";
     if (!["box", "outline"].includes(next.packFit)) next.packFit = "box";
@@ -9288,6 +9370,7 @@ function randLayout() {
     S.layout = pick(LAYOUTS);
     S.spread = Math.round(rand(0.7, 1.6) * 100) / 100;
     S.arcAngle = pick([90, 140, 180, 240, 360]);
+    S.arcs = Math.max(1, Math.min(n, pick([2, 3, 3, 4, 4, 5, 6])));
     S.rotation = pick([0, 5, 10, 15, 25, 40]);
     S.seed = Math.floor(Math.random() * 1e9);
     S.lanes = Math.max(1, Math.min(n, Math.round(squareLanes() * rand(0.75, 1.35))));
@@ -11090,6 +11173,7 @@ updateUI();
 requestRender();
 boot();
 
+window.imageWall = { hitTest, sortBy, load: loadSources, order: () => order, images: () => images, undo, redo, cancelLoad, startOver, selection, removeSelected, history: () => [undoStack.length, redoStack.length], loadSamples: () => loadSources(sampleItems("interface"), "samples"), loadSet: (k) => loadSources(sampleItems(k), k), state: () => S, set, renderExport };
 </script>
 </body>
 </html>
