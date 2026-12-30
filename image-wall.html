@@ -2997,7 +2997,26 @@ function extentOf(inst, rot, cellH) {
     return { w, h, along: rot ? w : h };
 }
 
+function assignRows(lanes, cellH, gap) {
+    const sizes = order.map((inst) => extentOf(inst, false, cellH).along + gap);
+    let left = sizes.reduce((a, v) => a + v, 0);
+    let i = 0;
+    for (let l = 0; l < lanes; l++) {
+        const target = left / (lanes - l);
+        const last = order.length - (lanes - l - 1);
+        let fill = 0;
+        while (i < order.length && (l === lanes - 1 || (fill === 0 && i < last) || (i < last && fill + sizes[i] / 2 <= target))) {
+            order[i].lane = l;
+            order[i].rot = false;
+            fill += sizes[i];
+            i++;
+        }
+        left -= fill;
+    }
+}
+
 function assignLanes(lanes, cellH, gap) {
+    if (S.layout === "rows") return assignRows(lanes, cellH, gap);
     const fill = new Array(lanes).fill(0);
     const counts = new Array(lanes).fill(0);
     order.forEach((inst, i) => {
